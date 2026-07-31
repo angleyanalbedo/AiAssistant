@@ -99,11 +99,10 @@ async function executeTool(call: ToolCall) {
   }
 }
 
-async function streamCompletion(
+async function* streamCompletion(
   apiMessages: ApiMessage[],
-  signal: AbortSignal,
-  onText: (text: string) => void
-) {
+  signal: AbortSignal
+): AsyncGenerator<string, { text: string; toolCalls: ToolCall[] }, void> {
   const config = await editorCommands.getConfig();
   if (!config.apiKey) throw new Error("请在 AiAssistant.AgentDemo/config.json 中填写 DeepSeek ApiKey。");
 
@@ -156,7 +155,7 @@ async function streamCompletion(
 
       if (delta.content) {
         text += delta.content;
-        onText(text);
+        yield text;
       }
 
       for (const part of delta.tool_calls ?? []) {
@@ -201,13 +200,20 @@ export const deepSeekAdapter: ChatModelAdapter = {
 
     try {
       for (let step = 0; step < 8; step++) {
-        const completion = await streamCompletion(apiMessages, abortSignal, (text) => {
-          visibleText = text;
-        });
+        const stream = streamCompletion(apiMessages, abortSignal);
+        let completion: { text: string; toolCalls: ToolCall[] };
 
-        if (completion.text) {
-          visibleText = completion.text;
-          yield { content: [{ type: "text", text: visibleText }] };
+        while (true) {
+          const chunk = await stream.next();
+          if (chunk.done) {
+            completion = chunk.value;
+            break;
+          }
+
+          visibleText = chunk.value;
+          yield {
+            content: [{ type: "text", text: visibleText }]
+          };
         }
 
         if (completion.toolCalls.length === 0) return;

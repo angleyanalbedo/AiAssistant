@@ -59,19 +59,15 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
   );
 }
 
-function MarkdownText() {
+function MarkdownText({ text }: { text: string }) {
   return (
-    <MessagePrimitive.Content>
-      {({ text }: any) => (
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          rehypePlugins={[rehypeHighlight]}
-          components={{ pre: CodeBlock }}
-        >
-          {text}
-        </ReactMarkdown>
-      )}
-    </MessagePrimitive.Content>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeHighlight]}
+      components={{ pre: CodeBlock }}
+    >
+      {text}
+    </ReactMarkdown>
   );
 }
 

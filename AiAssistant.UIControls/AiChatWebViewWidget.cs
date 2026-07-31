@@ -81,10 +81,14 @@ namespace AiAssistant.UIControls
         .msg-user { align-self: flex-end; background-color: #DCF8C6; color: #000; }
         .msg-ai { align-self: flex-start; background-color: #FFF; color: #000; border: 1px solid #EAEAEA; }
         pre { position: relative; background-color: #F4F4F4; border: 1px solid #DDD; border-radius: 5px; padding: 10px; font-family: Consolas, 'Courier New', monospace; white-space: pre-wrap; word-wrap: break-word; }
-        .insert-btn {
+        .code-actions {
             position: absolute;
             top: 5px;
             right: 5px;
+            display: none;
+            gap: 5px;
+        }
+        .code-action-btn {
             padding: 4px 8px;
             cursor: pointer;
             background-color: #888;
@@ -92,9 +96,9 @@ namespace AiAssistant.UIControls
             border: none;
             border-radius: 3px;
             font-size: 12px;
-            display: none;
         }
-        pre:hover .insert-btn { display: block; }
+        .code-action-btn:hover { background-color: #666; }
+        pre:hover .code-actions, .code-actions:focus-within { display: flex; }
         code { font-family: Consolas, 'Courier New', monospace; }
         p { margin: 0 0 10px 0; }
         p:last-child { margin-bottom: 0; }
@@ -114,25 +118,43 @@ namespace AiAssistant.UIControls
             // 1. Trigger syntax highlighting
             hljs.highlightAll();
 
-            // 2. Iterate over all code blocks to add the 'insert' button
+            // 2. Add the action buttons to every code block
             document.querySelectorAll('pre').forEach((block) => {
                 // Prevent adding buttons multiple times
                 if (block.hasAttribute('data-btn-added')) return;
                 block.setAttribute('data-btn-added', 'true');
 
-                let btn = document.createElement('button');
-                btn.innerText = '插入光标处';
-                btn.className = 'insert-btn';
+                const actions = document.createElement('div');
+                actions.className = 'code-actions';
 
-                btn.onclick = function () {
-                    // Extract pure code text
-                    let codeText = block.querySelector('code').innerText;
+                const insertBtn = document.createElement('button');
+                insertBtn.type = 'button';
+                insertBtn.innerText = '插入光标处';
+                insertBtn.className = 'code-action-btn';
+                insertBtn.onclick = function () {
+                    const codeNode = block.querySelector('code');
+                    const codeText = codeNode ? codeNode.innerText : block.innerText;
                     // Send JSON message to C# using WebView2 native API
                     window.chrome.webview.postMessage(JSON.stringify({ action: 'insert', code: codeText }));
-                    btn.innerText = '已触发!';
-                    setTimeout(() => btn.innerText = '插入光标处', 2000);
+                    insertBtn.innerText = '已触发!';
+                    setTimeout(() => insertBtn.innerText = '插入光标处', 2000);
                 };
-                block.appendChild(btn);
+
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.innerText = '复制';
+                copyBtn.className = 'code-action-btn';
+                copyBtn.onclick = function () {
+                    const codeNode = block.querySelector('code');
+                    const codeText = codeNode ? codeNode.innerText : block.innerText;
+                    window.chrome.webview.postMessage(JSON.stringify({ action: 'copy', code: codeText }));
+                    copyBtn.innerText = '已复制!';
+                    setTimeout(() => copyBtn.innerText = '复制', 2000);
+                };
+
+                actions.appendChild(insertBtn);
+                actions.appendChild(copyBtn);
+                block.appendChild(actions);
             });
         }
 
@@ -163,26 +185,8 @@ namespace AiAssistant.UIControls
                 var lastBubble = aiBubbles[aiBubbles.length - 1];
                 lastBubble.innerHTML = htmlContent;
            
-                // 为新生成的代码块添加高亮和插入按钮
-                hljs.highlightAll();
-                var blocks = lastBubble.getElementsByTagName('pre');
-                for (var i = 0; i < blocks.length; i++) {
-                    if (blocks[i].getAttribute('data-btn-added') === 'true') continue;
-                    blocks[i].setAttribute('data-btn-added', 'true');
-                    blocks[i].style.position = 'relative';
-                    var btn = document.createElement('button');
-                    btn.innerText = '插入光标处';
-                    btn.className = 'insert-btn';
-                    (function(btn, block) {
-                        btn.onclick = function() {
-                            var codeText = block.querySelector('code').innerText;
-                            window.chrome.webview.postMessage(JSON.stringify({ action: 'insert', code: codeText }));
-                            btn.innerText = '已触发!';
-                            setTimeout(function(){ btn.innerText = '插入光标处'; }, 2000);
-                        };
-                    })(btn, blocks[i]);
-                    blocks[i].appendChild(btn);
-                }
+                // 为流式生成的新代码块添加高亮及操作按钮
+                enhanceCodeBlocks();
                 window.scrollTo(0, document.body.scrollHeight);
             }
         }
@@ -377,6 +381,14 @@ namespace AiAssistant.UIControls
                     string codeToInsert = payload.code;
                     // Trigger the public event to notify the host form
                     OnInsertCodeRequested?.Invoke(this, new InsertCodeEventArgs { Code = codeToInsert, ReplaceSelection = false });
+                }
+                else if (payload.action == "copy")
+                {
+                    string codeToCopy = payload.code;
+                    if (!string.IsNullOrEmpty(codeToCopy))
+                    {
+                        Clipboard.SetText(codeToCopy);
+                    }
                 }
             }
             catch (Exception)

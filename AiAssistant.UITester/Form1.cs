@@ -15,13 +15,19 @@ namespace AiAssistant.UITester
             this.StartPosition = FormStartPosition.CenterScreen;
 
             string apiKey = "";
-            string configPath = "config.json";
+            string apiBaseUrl = "https://api.deepseek.com";
+            string apiModel = "deepseek-v4-flash";
+            string configPath = Path.Combine(Application.StartupPath, "config.json");
 
             if (File.Exists(configPath))
             {
                 var configJson = File.ReadAllText(configPath);
                 dynamic config = JsonConvert.DeserializeObject(configJson);
                 apiKey = config.ApiKey;
+                if (config.BaseUrl != null && !string.IsNullOrWhiteSpace((string)config.BaseUrl))
+                    apiBaseUrl = config.BaseUrl;
+                if (config.Model != null && !string.IsNullOrWhiteSpace((string)config.Model))
+                    apiModel = config.Model;
             }
             else
             {
@@ -48,18 +54,18 @@ namespace AiAssistant.UITester
             {
                 Dock = DockStyle.Fill,
                 ConnectionMode = AiConnectionMode.DirectOpenAI,
-                DirectApiBaseUrl = "https://openrouter.ai/api/v1",
+                DirectApiBaseUrl = apiBaseUrl,
                 DirectApiKey = apiKey,
-                DirectApiModel = "stepfun/step-3.5-flash:free"
+                DirectApiModel = apiModel
             };
 
             var webViewChatWidget = new AiChatWebViewWidget
             {
                 Dock = DockStyle.Fill,
                 ConnectionMode = AiConnectionMode.DirectOpenAI,
-                DirectApiBaseUrl = "https://openrouter.ai/api/v1",
+                DirectApiBaseUrl = apiBaseUrl,
                 DirectApiKey = apiKey,
-                DirectApiModel = "stepfun/step-3.5-flash:free"
+                DirectApiModel = apiModel
             };
 
             splitContainer.Panel1.Controls.Add(ieChatWidget);
@@ -69,9 +75,9 @@ namespace AiAssistant.UITester
             {
                 Dock = DockStyle.Fill,
                 ConnectionMode = AiConnectionMode.DirectOpenAI,
-                DirectApiBaseUrl = "https://openrouter.ai/api/v1",
+                DirectApiBaseUrl = apiBaseUrl,
                 DirectApiKey = apiKey,
-                DirectApiModel = "stepfun/step-3.5-flash:free"
+                DirectApiModel = apiModel
             };
 
             if (string.IsNullOrEmpty(apiKey))

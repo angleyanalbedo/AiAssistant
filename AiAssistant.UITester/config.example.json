@@ -1,3 +1,5 @@
 {
-  "ApiKey": "YOUR_API_KEY_HERE"
+  "ApiKey": "YOUR_DEEPSEEK_API_KEY_HERE",
+  "BaseUrl": "https://api.deepseek.com",
+  "Model": "deepseek-v4-flash"
 }

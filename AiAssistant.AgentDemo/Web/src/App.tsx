@@ -5,6 +5,8 @@ import {
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
+  useAui,
+  useAuiState,
   useLocalRuntime
 } from "@assistant-ui/react";
 import ReactMarkdown from "react-markdown";
@@ -103,6 +105,25 @@ function UserMessage() {
   );
 }
 
+function StopRunButton() {
+  const aui = useAui();
+  const isRunning = useAuiState((state) => state.thread.isRunning);
+
+  if (!isRunning) return null;
+
+  return (
+    <button
+      type="button"
+      className="cancel-button"
+      aria-label="停止生成"
+      title="停止生成"
+      onClick={() => aui.thread.cancelRun()}
+    >
+      <Square />
+    </button>
+  );
+}
+
 function Composer() {
   return (
     <ComposerPrimitive.Root className="composer">
@@ -114,7 +135,7 @@ function Composer() {
       <div className="composer-footer">
         <span><WandSparkles /> DeepSeek Agent · 可调用编辑器工具</span>
         <div>
-          <ComposerPrimitive.Cancel className="cancel-button"><Square /></ComposerPrimitive.Cancel>
+          <StopRunButton />
           <ComposerPrimitive.Send className="send-button"><CornerDownLeft /></ComposerPrimitive.Send>
         </div>
       </div>

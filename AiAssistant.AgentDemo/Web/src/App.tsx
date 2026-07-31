@@ -9,9 +9,10 @@ import {
   useAuiState,
   useLocalRuntime
 } from "@assistant-ui/react";
-import ReactMarkdown from "react-markdown";
-import rehypeHighlight from "rehype-highlight";
-import remarkGfm from "remark-gfm";
+import {
+  MarkdownTextPrimitive,
+  type CodeHeaderProps
+} from "@assistant-ui/react-markdown";
 import {
   Bot,
   Check,
@@ -25,11 +26,7 @@ import {
 import { deepSeekAdapter } from "./agent";
 import { editorCommands } from "./bridge";
 
-function CodeBlock({ children }: { children?: React.ReactNode }) {
-  const codeElement = isValidElement<{ children?: React.ReactNode; className?: string }>(children)
-    ? children
-    : null;
-  const code = String(codeElement?.props.children ?? "").replace(/\n$/, "");
+function CodeHeader({ language, code }: CodeHeaderProps) {
   const [copied, setCopied] = useState(false);
   const [inserted, setInserted] = useState(false);
 
@@ -46,30 +43,23 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
   }
 
   return (
-    <div className="code-shell">
-      <div className="code-toolbar">
-        <span>代码</span>
-        <div>
-          <button onClick={copyCode}>{copied ? <Check /> : <Copy />} {copied ? "已复制" : "复制"}</button>
-          <button onClick={insertCode}><CornerDownLeft /> {inserted ? "已插入" : "插入光标处"}</button>
-        </div>
+    <div className="code-toolbar">
+      <span>{language || "代码"}</span>
+      <div>
+        <button onClick={copyCode}>{copied ? <Check /> : <Copy />} {copied ? "已复制" : "复制"}</button>
+        <button onClick={insertCode}><CornerDownLeft /> {inserted ? "已插入" : "插入光标处"}</button>
       </div>
-      <pre>
-        <code className={codeElement?.props.className}>{code}</code>
-      </pre>
     </div>
   );
 }
 
-function MarkdownText({ text }: { text: string }) {
+function MarkdownText() {
   return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      rehypePlugins={[rehypeHighlight]}
-      components={{ pre: CodeBlock }}
-    >
-      {text}
-    </ReactMarkdown>
+    <MarkdownTextPrimitive
+      smooth
+      defer
+      components={{ CodeHeader }}
+    />
   );
 }
 

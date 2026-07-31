@@ -1,0 +1,252 @@
+import type { ChatModelAdapter } from "@assistant-ui/react";
+import { editorCommands } from "./bridge";
+
+type ApiMessage = {
+  role: string;
+  content: string | null;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+};
+
+type ToolCall = {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+};
+
+const tools = [
+  {
+    type: "function",
+    function: {
+      name: "get_editor_context",
+      description: "获取当前 WinForms 编辑器的文件名、语言、光标和选区信息",
+      parameters: { type: "object", properties: {}, additionalProperties: false }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "read_selection",
+      description: "读取当前编辑器选中的代码；分析或修改选区前应先调用",
+      parameters: { type: "object", properties: {}, additionalProperties: false }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "read_document",
+      description: "读取当前编辑器的完整文档",
+      parameters: { type: "object", properties: {}, additionalProperties: false }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "insert_at_cursor",
+      description: "在 WinForms 编辑器当前光标处插入代码",
+      parameters: {
+        type: "object",
+        properties: { code: { type: "string", description: "要插入的代码" } },
+        required: ["code"],
+        additionalProperties: false
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "replace_selection",
+      description: "替换 WinForms 编辑器当前选中的代码",
+      parameters: {
+        type: "object",
+        properties: { code: { type: "string", description: "替换后的代码" } },
+        required: ["code"],
+        additionalProperties: false
+      }
+    }
+  }
+];
+
+function textOf(message: any): string {
+  if (typeof message.content === "string") return message.content;
+  if (!Array.isArray(message.content)) return "";
+  return message.content
+    .filter((part: any) => part.type === "text")
+    .map((part: any) => part.text)
+    .join("");
+}
+
+async function executeTool(call: ToolCall) {
+  const args = JSON.parse(call.function.arguments || "{}");
+
+  switch (call.function.name) {
+    case "get_editor_context":
+      return editorCommands.getContext();
+    case "read_selection":
+      return editorCommands.readSelection();
+    case "read_document":
+      return editorCommands.readDocument();
+    case "insert_at_cursor":
+      if (!window.confirm(`Agent 请求插入以下代码：\n\n${args.code}`))
+        return { approved: false, reason: "用户拒绝插入" };
+      return editorCommands.insertAtCursor(args.code);
+    case "replace_selection":
+      if (!window.confirm(`Agent 请求替换当前选区为：\n\n${args.code}`))
+        return { approved: false, reason: "用户拒绝替换" };
+      return editorCommands.replaceSelection(args.code);
+    default:
+      throw new Error(`未知工具：${call.function.name}`);
+  }
+}
+
+async function streamCompletion(
+  apiMessages: ApiMessage[],
+  signal: AbortSignal,
+  onText: (text: string) => void
+) {
+  const config = await editorCommands.getConfig();
+  if (!config.apiKey) throw new Error("请在 AiAssistant.AgentDemo/config.json 中填写 DeepSeek ApiKey。");
+
+  const response = await fetch(
+    `${config.baseUrl.replace(/\/$/, "")}/chat/completions`,
+    {
+      method: "POST",
+      signal,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.apiKey}`
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages: apiMessages,
+        tools,
+        tool_choice: "auto",
+        stream: true
+      })
+    }
+  );
+
+  if (!response.ok || !response.body) {
+    throw new Error(`DeepSeek 请求失败 (${response.status})：${await response.text()}`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const calls = new Map<number, ToolCall>();
+  let text = "";
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) continue;
+
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+
+      const delta = JSON.parse(data).choices?.[0]?.delta;
+      if (!delta) continue;
+
+      if (delta.content) {
+        text += delta.content;
+        onText(text);
+      }
+
+      for (const part of delta.tool_calls ?? []) {
+        const index = part.index ?? 0;
+        const current = calls.get(index) ?? {
+          id: "",
+          type: "function" as const,
+          function: { name: "", arguments: "" }
+        };
+
+        if (part.id) current.id = part.id;
+        if (part.function?.name) current.function.name += part.function.name;
+        if (part.function?.arguments)
+          current.function.arguments += part.function.arguments;
+
+        calls.set(index, current);
+      }
+    }
+  }
+
+  return {
+    text,
+    toolCalls: [...calls.values()]
+  };
+}
+
+export const deepSeekAdapter: ChatModelAdapter = {
+  async *run({ messages, abortSignal }) {
+    const apiMessages: ApiMessage[] = [
+      {
+        role: "system",
+        content:
+          "你是嵌入 WinForms 编辑器的编程 Agent。需要编辑器内容时必须调用工具，不要猜测。写操作前工具会请求用户确认。"
+      },
+      ...messages.map((message: any) => ({
+        role: message.role,
+        content: textOf(message)
+      }))
+    ];
+
+    let visibleText = "";
+
+    try {
+      for (let step = 0; step < 8; step++) {
+        const completion = await streamCompletion(apiMessages, abortSignal, (text) => {
+          visibleText = text;
+        });
+
+        if (completion.text) {
+          visibleText = completion.text;
+          yield { content: [{ type: "text", text: visibleText }] };
+        }
+
+        if (completion.toolCalls.length === 0) return;
+
+        apiMessages.push({
+          role: "assistant",
+          content: completion.text || null,
+          tool_calls: completion.toolCalls
+        });
+
+        for (const call of completion.toolCalls) {
+          visibleText += `\n\n> 正在执行工具：\`${call.function.name}\`…`;
+          yield { content: [{ type: "text", text: visibleText }] };
+
+          let result: unknown;
+          try {
+            result = await executeTool(call);
+          } catch (error) {
+            result = { error: error instanceof Error ? error.message : String(error) };
+          }
+
+          apiMessages.push({
+            role: "tool",
+            tool_call_id: call.id,
+            content: JSON.stringify(result)
+          });
+        }
+      }
+
+      throw new Error("Agent 已达到最大工具执行步数（8）。");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      const message = error instanceof Error ? error.message : String(error);
+      yield {
+        content: [{
+          type: "text",
+          text: `请求失败：${message}`
+        }]
+      };
+    }
+  }
+};

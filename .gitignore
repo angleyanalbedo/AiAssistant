@@ -48,3 +48,5 @@ project.assets.json
 # Configuration files with secrets
 AiAssistant.Server/appsettings.json
 config.json
+/AiAssistant.AgentDemo/Web/dist
+/AiAssistant.AgentDemo/Web/node_modules

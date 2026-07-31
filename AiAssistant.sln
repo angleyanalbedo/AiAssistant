@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.4.11612.150 stable
+VisualStudioVersion = 18.4.11612.150
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AiAssistant.Server", "AiAssistant.Server\AiAssistant.Server.csproj", "{C52267E3-201A-4689-822B-494A3D4485A3}"
 EndProject
@@ -11,28 +11,78 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiAssistant.UITester", "AiA
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiAssistant.WinFormsClient", "AiAssistant.WinFormsClient\AiAssistant.WinFormsClient.csproj", "{2A487120-2B66-FF7F-C47A-5CF8785F59EB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiAssistant.AgentDemo", "AiAssistant.AgentDemo\AiAssistant.AgentDemo.csproj", "{BF8A200E-BF77-4A42-B105-E47D41D7A585}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
 		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{C52267E3-201A-4689-822B-494A3D4485A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{C52267E3-201A-4689-822B-494A3D4485A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Debug|x64.Build.0 = Debug|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Debug|x86.Build.0 = Debug|Any CPU
 		{C52267E3-201A-4689-822B-494A3D4485A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C52267E3-201A-4689-822B-494A3D4485A3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Release|x64.ActiveCfg = Release|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Release|x64.Build.0 = Release|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Release|x86.ActiveCfg = Release|Any CPU
+		{C52267E3-201A-4689-822B-494A3D4485A3}.Release|x86.Build.0 = Release|Any CPU
 		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Debug|x64.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Debug|x86.Build.0 = Debug|Any CPU
 		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Release|x64.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Release|x64.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Release|x86.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}.Release|x86.Build.0 = Release|Any CPU
 		{FEDCBA09-8765-4321-0FED-CBA987654321}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{FEDCBA09-8765-4321-0FED-CBA987654321}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Debug|x64.Build.0 = Debug|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Debug|x86.Build.0 = Debug|Any CPU
 		{FEDCBA09-8765-4321-0FED-CBA987654321}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FEDCBA09-8765-4321-0FED-CBA987654321}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Release|x64.ActiveCfg = Release|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Release|x64.Build.0 = Release|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Release|x86.ActiveCfg = Release|Any CPU
+		{FEDCBA09-8765-4321-0FED-CBA987654321}.Release|x86.Build.0 = Release|Any CPU
 		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Debug|x64.Build.0 = Debug|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Debug|x86.Build.0 = Debug|Any CPU
 		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Release|x64.ActiveCfg = Release|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Release|x64.Build.0 = Release|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Release|x86.ActiveCfg = Release|Any CPU
+		{2A487120-2B66-FF7F-C47A-5CF8785F59EB}.Release|x86.Build.0 = Release|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Debug|x64.Build.0 = Debug|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Debug|x86.Build.0 = Debug|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Release|x64.ActiveCfg = Release|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Release|x64.Build.0 = Release|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Release|x86.ActiveCfg = Release|Any CPU
+		{BF8A200E-BF77-4A42-B105-E47D41D7A585}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

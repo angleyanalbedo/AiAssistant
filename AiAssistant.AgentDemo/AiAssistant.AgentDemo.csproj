@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);MSB3277</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="config.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <Target Name="BuildWebFrontend" BeforeTargets="Build"
+          Condition="'$(DesignTimeBuild)' != 'true' And Exists('$(MSBuildProjectDirectory)\Web\node_modules')">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)\Web" Command="npm run build" />
+    <ItemGroup>
+      <WebFrontendFiles Include="$(MSBuildProjectDirectory)\Web\dist\**\*" />
+    </ItemGroup>
+    <Copy
+      SourceFiles="@(WebFrontendFiles)"
+      DestinationFiles="@(WebFrontendFiles->'$(OutDir)Web\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

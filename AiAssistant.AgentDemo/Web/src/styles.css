@@ -1,8 +1,70 @@
 :root {
+  color-scheme: dark light;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #ececf1;
   background: #171717;
   font-synthesis: none;
+}
+
+@media (prefers-color-scheme: light) {
+  :root { color: #27272a; background: #ffffff; }
+  .thread { background: #ffffff; }
+  .welcome h1 { color: #18181b; }
+  .message-content { color: #27272a; }
+  .user-content { color: #27272a; background: #f1f1f3; }
+
+  .message-actions button,
+  .branch-picker button,
+  .code-toolbar button { color: #71717a; }
+  .message-actions button:hover,
+  .branch-picker button:hover,
+  .code-toolbar button:hover { color: #18181b; background: #f1f1f3; }
+  .branch-picker { color: #71717a; }
+  .message-error { border-color: #fecaca; color: #b91c1c; background: #fef2f2; }
+
+  .message-content :not(pre) > code { color: #9a3412; background: #f4f4f5; }
+  .message-content blockquote { border-left-color: #d4d4d8; color: #71717a; }
+  .message-content th,
+  .message-content td { border-color: #e4e4e7; }
+
+  .code-shell { border-color: #e4e4e7; background: #fafafa; }
+  .code-toolbar { border-bottom-color: #e4e4e7; background: #f4f4f5; color: #71717a; }
+
+  .composer-wrap {
+    background: linear-gradient(to bottom, transparent 0, #ffffff 24px, #ffffff 100%);
+  }
+  .composer {
+    border-color: #dedee3;
+    background: #f7f7f8;
+    box-shadow: 0 8px 30px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  }
+  .composer:focus-within { border-color: #b9b9c0; box-shadow: 0 10px 34px rgba(0,0,0,.1); }
+  .composer textarea { color: #18181b; }
+  .composer textarea::placeholder { color: #8b8b92; }
+  .composer-icon-button { color: #71717a; }
+  .composer-icon-button:hover { color: #18181b; background: #e8e8eb; }
+  .composer-icon-button.recording { color: #e11d48; background: #ffe4e6; }
+  .send-button,
+  .cancel-button { color: #ffffff; background: #18181b; }
+  .send-button:hover { background: #303036; }
+  .send-button:disabled { color: #a1a1aa; background: #e4e4e7; }
+
+  .suggestions button { border-color: #dedee3; color: #52525b; }
+  .suggestions button:hover { color: #18181b; background: #f4f4f5; }
+
+  .attachment-tile { border-color: #dedee3; background: #f1f1f3; color: #3f3f46; }
+  .attachment-icon { color: #52525b; background: #e4e4e7; }
+  .attachment-remove { color: #71717a; }
+  .attachment-remove:hover { color: #18181b; background: #d4d4d8; }
+
+  .scroll-bottom { border-color: #dedee3; background: #ffffff; color: #52525b; box-shadow: 0 5px 16px rgba(0,0,0,.1); }
+  .edit-composer { border-color: #dedee3; background: #f4f4f5; }
+  .edit-composer textarea { color: #18181b; }
+  .edit-actions button { color: #27272a; background: #e4e4e7; }
+  .edit-actions button:last-child { color: #ffffff; background: #18181b; }
+
+  ::-webkit-scrollbar-thumb { background: #c7c7cc; border-color: #ffffff; }
+  ::-webkit-scrollbar-thumb:hover { background: #aeaeb4; }
 }
 
 * { box-sizing: border-box; }
@@ -132,6 +194,61 @@ button { color: inherit; }
   background: rgba(127, 29, 29, .18);
   font-size: 12px;
 }
+
+.tool-approval-card {
+  overflow: hidden;
+  margin: 12px 0;
+  border: 1px solid #3d3d42;
+  border-radius: 13px;
+  background: #202023;
+}
+.tool-approval-heading {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  color: #e4e4e7;
+  font-size: 12px;
+  font-weight: 500;
+}
+.tool-approval-heading small {
+  margin-left: auto;
+  color: #86c99a;
+  font-size: 10px;
+  font-weight: 400;
+}
+.tool-approval-heading small.denied { color: #e9a1a8; }
+.tool-approval-card pre {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 11px 12px;
+  border-top: 1px solid #343439;
+  border-bottom: 1px solid #343439;
+  background: #151517;
+  white-space: pre-wrap;
+}
+.tool-approval-card pre code {
+  padding: 0;
+  background: transparent;
+  color: #d7d7db;
+  font: 11px/1.55 "Cascadia Code", Consolas, monospace;
+}
+.tool-approval-actions { display: flex; justify-content: flex-end; gap: 7px; padding: 9px; }
+.tool-approval-actions button {
+  min-width: 58px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.deny-tool { color: #d4d4d8; background: #343438; }
+.deny-tool:hover { background: #414147; }
+.allow-tool { color: #18181b; background: #f4f4f5; }
+.allow-tool:hover { background: #ffffff; }
+.tool-result { padding: 0 12px 10px; color: #86c99a; font-size: 10px; }
 
 .message-content :not(pre) > code {
   padding: 2px 5px;
@@ -326,4 +443,61 @@ button { color: inherit; }
   .composer-wrap { padding-bottom: 10px; }
   .suggestions { gap: 5px; }
   .suggestions button { padding: 5px 9px; font-size: 10px; }
+}
+
+/* Keep theme overrides last so they win over the dark defaults above. */
+@media (prefers-color-scheme: light) {
+  :root { color: #27272a; background: #ffffff; }
+  .thread { background: #ffffff; }
+  .welcome h1 { color: #18181b; }
+  .message-content { color: #27272a; }
+  .user-content { color: #27272a; background: #f1f1f3; }
+  .message-actions button,
+  .branch-picker button,
+  .code-toolbar button { color: #71717a; }
+  .message-actions button:hover,
+  .branch-picker button:hover,
+  .code-toolbar button:hover { color: #18181b; background: #f1f1f3; }
+  .branch-picker { color: #71717a; }
+  .message-error { border-color: #fecaca; color: #b91c1c; background: #fef2f2; }
+  .tool-approval-card { border-color: #dedee3; background: #fafafa; }
+  .tool-approval-heading { color: #27272a; }
+  .tool-approval-heading small { color: #15803d; }
+  .tool-approval-heading small.denied { color: #be123c; }
+  .tool-approval-card pre { border-color: #e4e4e7; background: #f4f4f5; }
+  .tool-approval-card pre code { color: #27272a; }
+  .deny-tool { color: #3f3f46; background: #e4e4e7; }
+  .deny-tool:hover { background: #d4d4d8; }
+  .allow-tool { color: #ffffff; background: #18181b; }
+  .allow-tool:hover { background: #303036; }
+  .tool-result { color: #15803d; }
+  .message-content :not(pre) > code { color: #9a3412; background: #f4f4f5; }
+  .message-content blockquote { border-left-color: #d4d4d8; color: #71717a; }
+  .message-content th, .message-content td { border-color: #e4e4e7; }
+  .code-shell { border-color: #e4e4e7; background: #fafafa; }
+  .code-toolbar { border-bottom-color: #e4e4e7; background: #f4f4f5; color: #71717a; }
+  .composer-wrap { background: linear-gradient(to bottom, transparent 0, #ffffff 24px, #ffffff 100%); }
+  .composer { border-color: #dedee3; background: #f7f7f8; box-shadow: 0 8px 30px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06); }
+  .composer:focus-within { border-color: #b9b9c0; box-shadow: 0 10px 34px rgba(0,0,0,.1); }
+  .composer textarea { color: #18181b; }
+  .composer textarea::placeholder { color: #8b8b92; }
+  .composer-icon-button { color: #71717a; }
+  .composer-icon-button:hover { color: #18181b; background: #e8e8eb; }
+  .composer-icon-button.recording { color: #e11d48; background: #ffe4e6; }
+  .send-button, .cancel-button { color: #ffffff; background: #18181b; }
+  .send-button:hover { background: #303036; }
+  .send-button:disabled { color: #a1a1aa; background: #e4e4e7; }
+  .suggestions button { border-color: #dedee3; color: #52525b; }
+  .suggestions button:hover { color: #18181b; background: #f4f4f5; }
+  .attachment-tile { border-color: #dedee3; background: #f1f1f3; color: #3f3f46; }
+  .attachment-icon { color: #52525b; background: #e4e4e7; }
+  .attachment-remove { color: #71717a; }
+  .attachment-remove:hover { color: #18181b; background: #d4d4d8; }
+  .scroll-bottom { border-color: #dedee3; background: #ffffff; color: #52525b; box-shadow: 0 5px 16px rgba(0,0,0,.1); }
+  .edit-composer { border-color: #dedee3; background: #f4f4f5; }
+  .edit-composer textarea { color: #18181b; }
+  .edit-actions button { color: #27272a; background: #e4e4e7; }
+  .edit-actions button:last-child { color: #ffffff; background: #18181b; }
+  ::-webkit-scrollbar-thumb { background: #c7c7cc; border-color: #ffffff; }
+  ::-webkit-scrollbar-thumb:hover { background: #aeaeb4; }
 }

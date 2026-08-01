@@ -12,6 +12,7 @@ import {
   SimpleImageAttachmentAdapter,
   SimpleTextAttachmentAdapter,
   ThreadPrimitive,
+  type ToolCallMessagePartComponent,
   useAuiState,
   useLocalRuntime,
   WebSpeechDictationAdapter
@@ -75,12 +76,63 @@ function MarkdownText() {
   );
 }
 
+const ToolApprovalCard: ToolCallMessagePartComponent<Record<string, unknown>, unknown> = ({
+  toolName,
+  args,
+  approval,
+  respondToApproval,
+  result
+}) => {
+  const isInsert = toolName === "insert_at_cursor";
+  const title = isInsert ? "在光标处插入代码" : "替换当前选区";
+  const code = typeof args.code === "string" ? args.code : "";
+
+  return (
+    <section className="tool-approval-card">
+      <div className="tool-approval-heading">
+        <span>{title}</span>
+        {approval?.approved === true && <small>已允许</small>}
+        {approval?.approved === false && <small className="denied">已拒绝</small>}
+      </div>
+      {code && <pre><code>{code}</code></pre>}
+      {approval?.approved === undefined && (
+        <div className="tool-approval-actions">
+          <button
+            type="button"
+            className="deny-tool"
+            onClick={() => respondToApproval({ approved: false, reason: "用户拒绝执行编辑操作" })}
+          >
+            拒绝
+          </button>
+          <button
+            type="button"
+            className="allow-tool"
+            onClick={() => respondToApproval({ approved: true })}
+          >
+            允许
+          </button>
+        </div>
+      )}
+      {result !== undefined && <div className="tool-result">操作已完成</div>}
+    </section>
+  );
+};
+
 function AssistantMessage() {
   return (
     <MessagePrimitive.Root className="message assistant-message">
       <div className="message-column">
         <div className="message-content">
-          <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
+          <MessagePrimitive.Parts components={{
+            Text: MarkdownText,
+            tools: {
+              by_name: {
+                insert_at_cursor: ToolApprovalCard,
+                replace_selection: ToolApprovalCard
+              },
+              Fallback: ToolApprovalCard
+            }
+          }} />
           <MessagePrimitive.Error>
             <ErrorPrimitive.Root className="message-error">
               <ErrorPrimitive.Message />

@@ -107,16 +107,30 @@ async function executeTool(call: ToolCall) {
     case "read_document":
       return editorCommands.readDocument();
     case "insert_at_cursor":
-      if (!window.confirm(`Agent 请求插入以下代码：\n\n${args.code}`))
-        return { approved: false, reason: "用户拒绝插入" };
       return editorCommands.insertAtCursor(args.code);
     case "replace_selection":
-      if (!window.confirm(`Agent 请求替换当前选区为：\n\n${args.code}`))
-        return { approved: false, reason: "用户拒绝替换" };
       return editorCommands.replaceSelection(args.code);
     default:
       throw new Error(`未知工具：${call.function.name}`);
   }
+}
+
+function requiresApproval(toolName: string) {
+  return toolName === "insert_at_cursor" || toolName === "replace_selection";
+}
+
+function toToolPart(call: ToolCall) {
+  let args: any = {};
+  try { args = JSON.parse(call.function.arguments || "{}"); } catch { /* shown as empty args */ }
+
+  return {
+    type: "tool-call" as const,
+    toolCallId: call.id,
+    toolName: call.function.name,
+    args,
+    argsText: call.function.arguments || "{}",
+    approval: { id: call.id }
+  };
 }
 
 async function* streamCompletion(
@@ -203,7 +217,7 @@ async function* streamCompletion(
 }
 
 export const deepSeekAdapter: ChatModelAdapter = {
-  async *run({ messages, abortSignal }) {
+  async *run({ messages, abortSignal, unstable_getMessage }) {
     const apiMessages: ApiMessage[] = [
       {
         role: "system",
@@ -215,6 +229,46 @@ export const deepSeekAdapter: ChatModelAdapter = {
         content: contentOf(message)
       }))
     ];
+
+    const activeMessage: any = unstable_getMessage();
+    const decidedCalls = (activeMessage?.content ?? []).filter(
+      (part: any) => part.type === "tool-call" && part.approval?.approved !== undefined
+    );
+
+    if (decidedCalls.length > 0) {
+      apiMessages.push({
+        role: "assistant",
+        content: null,
+        tool_calls: decidedCalls.map((part: any) => ({
+          id: part.toolCallId,
+          type: "function" as const,
+          function: { name: part.toolName, arguments: part.argsText || JSON.stringify(part.args ?? {}) }
+        }))
+      });
+
+      for (const part of decidedCalls) {
+        let result: unknown;
+        if (part.approval.approved) {
+          try {
+            result = await executeTool({
+              id: part.toolCallId,
+              type: "function",
+              function: { name: part.toolName, arguments: part.argsText || JSON.stringify(part.args ?? {}) }
+            });
+          } catch (error) {
+            result = { error: error instanceof Error ? error.message : String(error) };
+          }
+        } else {
+          result = { error: part.approval.reason || "用户拒绝执行工具" };
+        }
+
+        apiMessages.push({
+          role: "tool",
+          tool_call_id: part.toolCallId,
+          content: JSON.stringify(result)
+        });
+      }
+    }
 
     let visibleText = "";
 
@@ -237,6 +291,18 @@ export const deepSeekAdapter: ChatModelAdapter = {
         }
 
         if (completion.toolCalls.length === 0) return;
+
+        const approvalCalls = completion.toolCalls.filter((call) => requiresApproval(call.function.name));
+        if (approvalCalls.length > 0) {
+          yield {
+            content: [
+              ...(completion.text ? [{ type: "text" as const, text: completion.text }] : []),
+              ...approvalCalls.map(toToolPart)
+            ],
+            status: { type: "requires-action", reason: "tool-calls" }
+          };
+          return;
+        }
 
         apiMessages.push({
           role: "assistant",

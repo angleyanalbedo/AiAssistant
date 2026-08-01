@@ -38,6 +38,15 @@ public sealed class WidgetWebView : UserControl
         _webView.CoreWebView2.Settings.AreDevToolsEnabled = true;
         _webView.CoreWebView2.Settings.IsWebMessageEnabled = true;
         _webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+        _webView.CoreWebView2.PermissionRequested += (_, e) =>
+        {
+            if (e.PermissionKind == CoreWebView2PermissionKind.Microphone &&
+                Uri.TryCreate(e.Uri, UriKind.Absolute, out var permissionUri) &&
+                string.Equals(permissionUri.Host, "agent-ui.local", StringComparison.OrdinalIgnoreCase))
+            {
+                e.State = CoreWebView2PermissionState.Allow;
+            }
+        };
         _webView.CoreWebView2.NavigationStarting += (_, e) =>
         {
             if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri))

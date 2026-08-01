@@ -1,27 +1,39 @@
-import { isValidElement, useState } from "react";
+import { useState } from "react";
 import {
   ActionBarPrimitive,
+  AttachmentPrimitive,
+  AuiIf,
   AssistantRuntimeProvider,
+  BranchPickerPrimitive,
   ComposerPrimitive,
+  ErrorPrimitive,
   MessagePrimitive,
+  CompositeAttachmentAdapter,
+  SimpleImageAttachmentAdapter,
+  SimpleTextAttachmentAdapter,
   ThreadPrimitive,
-  useAui,
   useAuiState,
-  useLocalRuntime
+  useLocalRuntime,
+  WebSpeechDictationAdapter
 } from "@assistant-ui/react";
 import {
   MarkdownTextPrimitive,
   type CodeHeaderProps
 } from "@assistant-ui/react-markdown";
 import {
-  Bot,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Check,
   Copy,
   CornerDownLeft,
+  FileText,
+  Mic,
+  Paperclip,
+  Pencil,
   RefreshCw,
   Square,
-  User,
-  WandSparkles
+  X
 } from "lucide-react";
 import { deepSeekAdapter } from "./agent";
 import { editorCommands } from "./bridge";
@@ -66,12 +78,16 @@ function MarkdownText() {
 function AssistantMessage() {
   return (
     <MessagePrimitive.Root className="message assistant-message">
-      <div className="avatar assistant-avatar"><Bot /></div>
       <div className="message-column">
-        <div className="message-label">Agent</div>
         <div className="message-content">
           <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
+          <MessagePrimitive.Error>
+            <ErrorPrimitive.Root className="message-error">
+              <ErrorPrimitive.Message />
+            </ErrorPrimitive.Root>
+          </MessagePrimitive.Error>
         </div>
+        <BranchPicker />
         <ActionBarPrimitive.Root hideWhenRunning className="message-actions">
           <ActionBarPrimitive.Copy><Copy />复制</ActionBarPrimitive.Copy>
           <ActionBarPrimitive.Reload><RefreshCw />重新生成</ActionBarPrimitive.Reload>
@@ -84,99 +100,184 @@ function AssistantMessage() {
 function UserMessage() {
   return (
     <MessagePrimitive.Root className="message user-message">
-      <div className="avatar user-avatar"><User /></div>
       <div className="message-column">
-        <div className="message-label">你</div>
+        <UserMessageAttachments />
         <div className="message-content user-content">
           <MessagePrimitive.Parts />
+        </div>
+        <div className="user-message-footer">
+          <ActionBarPrimitive.Root hideWhenRunning className="message-actions user-actions">
+            <ActionBarPrimitive.Edit><Pencil />编辑</ActionBarPrimitive.Edit>
+          </ActionBarPrimitive.Root>
+          <BranchPicker />
         </div>
       </div>
     </MessagePrimitive.Root>
   );
 }
 
-function StopRunButton() {
-  const aui = useAui();
-  const isRunning = useAuiState((state) => state.thread.isRunning);
-
-  if (!isRunning) return null;
-
+function AttachmentTile({ removable = false }: { removable?: boolean }) {
   return (
-    <button
-      type="button"
-      className="cancel-button"
-      aria-label="停止生成"
-      title="停止生成"
-      onClick={() => aui.thread.cancelRun()}
-    >
-      <Square />
-    </button>
+    <AttachmentPrimitive.Root className="attachment-tile">
+      <div className="attachment-icon"><FileText /></div>
+      <span className="attachment-name"><AttachmentPrimitive.Name /></span>
+      {removable && (
+        <AttachmentPrimitive.Remove className="attachment-remove" title="移除附件">
+          <X />
+        </AttachmentPrimitive.Remove>
+      )}
+    </AttachmentPrimitive.Root>
+  );
+}
+
+function ComposerAttachments() {
+  return (
+    <div className="composer-attachments">
+      <ComposerPrimitive.Attachments>{() => <AttachmentTile removable />}</ComposerPrimitive.Attachments>
+    </div>
+  );
+}
+
+function UserMessageAttachments() {
+  return (
+    <div className="message-attachments">
+      <MessagePrimitive.Attachments>{() => <AttachmentTile />}</MessagePrimitive.Attachments>
+    </div>
+  );
+}
+
+function ComposerActions() {
+  return (
+    <div className="composer-actions">
+      <ComposerPrimitive.AddAttachment className="composer-icon-button" title="添加附件" aria-label="添加附件">
+        <Paperclip />
+      </ComposerPrimitive.AddAttachment>
+      <AuiIf condition={(state) => state.thread.capabilities.dictation}>
+        <AuiIf condition={(state) => state.composer.dictation == null}>
+          <ComposerPrimitive.Dictate className="composer-icon-button" title="语音输入" aria-label="开始语音输入">
+            <Mic />
+          </ComposerPrimitive.Dictate>
+        </AuiIf>
+        <AuiIf condition={(state) => state.composer.dictation != null}>
+          <ComposerPrimitive.StopDictation className="composer-icon-button recording" title="停止语音输入" aria-label="停止语音输入">
+            <Square />
+          </ComposerPrimitive.StopDictation>
+        </AuiIf>
+      </AuiIf>
+      <span className="composer-spacer" />
+      <AuiIf condition={(state) => !state.thread.isRunning}>
+        <ComposerPrimitive.Send className="send-button" title="发送"><CornerDownLeft /></ComposerPrimitive.Send>
+      </AuiIf>
+      <AuiIf condition={(state) => state.thread.isRunning}>
+        <ComposerPrimitive.Cancel className="cancel-button" title="停止生成"><Square /></ComposerPrimitive.Cancel>
+      </AuiIf>
+    </div>
   );
 }
 
 function Composer() {
   return (
     <ComposerPrimitive.Root className="composer">
-      <ComposerPrimitive.Input
-        autoFocus
-        placeholder="让 Agent 读取选区、解释代码或执行修改…"
-        rows={1}
-      />
-      <div className="composer-footer">
-        <span><WandSparkles /> DeepSeek Agent · 可调用编辑器工具</span>
-        <div>
-          <StopRunButton />
-          <ComposerPrimitive.Send className="send-button"><CornerDownLeft /></ComposerPrimitive.Send>
+      <ComposerPrimitive.AttachmentDropzone asChild>
+        <div className="composer-dropzone">
+          <ComposerAttachments />
+          <ComposerPrimitive.Input
+            autoFocus
+            placeholder="发送消息…"
+            rows={1}
+          />
+          <ComposerActions />
         </div>
-      </div>
+      </ComposerPrimitive.AttachmentDropzone>
     </ComposerPrimitive.Root>
+  );
+}
+
+function EditComposer() {
+  return (
+    <MessagePrimitive.Root className="edit-message">
+      <ComposerPrimitive.Root className="edit-composer">
+        <ComposerPrimitive.Input autoFocus />
+        <div className="edit-actions">
+          <ComposerPrimitive.Cancel>取消</ComposerPrimitive.Cancel>
+          <ComposerPrimitive.Send>更新</ComposerPrimitive.Send>
+        </div>
+      </ComposerPrimitive.Root>
+    </MessagePrimitive.Root>
+  );
+}
+
+function BranchPicker() {
+  return (
+    <BranchPickerPrimitive.Root hideWhenSingleBranch className="branch-picker">
+      <BranchPickerPrimitive.Previous title="上一分支"><ChevronLeft /></BranchPickerPrimitive.Previous>
+      <span><BranchPickerPrimitive.Number /> / <BranchPickerPrimitive.Count /></span>
+      <BranchPickerPrimitive.Next title="下一分支"><ChevronRight /></BranchPickerPrimitive.Next>
+    </BranchPickerPrimitive.Root>
+  );
+}
+
+function ThreadMessage() {
+  const role = useAuiState((state) => state.message.role);
+  const isEditing = useAuiState((state) => state.message.composer.isEditing);
+  if (isEditing) return <EditComposer />;
+  return role === "user" ? <UserMessage /> : <AssistantMessage />;
+}
+
+function ScrollToBottom() {
+  return (
+    <ThreadPrimitive.ScrollToBottom className="scroll-bottom" title="滚动到底部">
+      <ChevronDown />
+    </ThreadPrimitive.ScrollToBottom>
   );
 }
 
 function Thread() {
   return (
     <ThreadPrimitive.Root className="thread">
-      <header className="app-header">
-        <div className="brand-icon"><Bot /></div>
-        <div>
-          <strong>AI ASSISTANT</strong>
-          <span>DEEPSEEK · EDITOR AGENT</span>
+      <ThreadPrimitive.Viewport
+        className="thread-viewport"
+        turnAnchor="top"
+        autoScroll
+      >
+        <div className="thread-content">
+          <ThreadPrimitive.Empty>
+            <section className="welcome">
+              <h1>今天我能帮你做什么？</h1>
+            </section>
+          </ThreadPrimitive.Empty>
+          <div className="message-list">
+            <ThreadPrimitive.Messages>{() => <ThreadMessage />}</ThreadPrimitive.Messages>
+          </div>
+          <ThreadPrimitive.ViewportFooter className="composer-wrap">
+            <ScrollToBottom />
+            <Composer />
+            <ThreadPrimitive.Empty>
+              <div className="suggestions">
+                <ThreadPrimitive.Suggestion prompt="读取当前选中的代码并解释它">解释选中的代码</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt="读取当前选区，重构代码并替换选区">重构当前选区</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt="读取整个文档，找出潜在问题并给出改进代码">检查当前文件</ThreadPrimitive.Suggestion>
+              </div>
+            </ThreadPrimitive.Empty>
+          </ThreadPrimitive.ViewportFooter>
         </div>
-        <div className="online" title="编辑器工具已连接"><i /></div>
-      </header>
-      <ThreadPrimitive.Viewport className="thread-viewport">
-        <ThreadPrimitive.Empty>
-          <section className="welcome">
-            <div className="welcome-icon"><Bot /></div>
-            <h1>开始编程对话</h1>
-            <p>询问当前代码，或让 Agent 读取并修改编辑器。</p>
-            <div className="suggestions">
-              <ThreadPrimitive.Suggestion prompt="读取当前选中的代码并解释它">
-                解释选中的代码
-              </ThreadPrimitive.Suggestion>
-              <ThreadPrimitive.Suggestion prompt="读取当前选区，重构代码并替换选区">
-                重构当前选区
-              </ThreadPrimitive.Suggestion>
-              <ThreadPrimitive.Suggestion prompt="读取整个文档，找出潜在问题并给出改进代码">
-                检查当前文件
-              </ThreadPrimitive.Suggestion>
-            </div>
-          </section>
-        </ThreadPrimitive.Empty>
-        <ThreadPrimitive.Messages
-          components={{
-            AssistantMessage,
-            UserMessage
-          }}
-        />
-        <div className="composer-wrap"><Composer /></div>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>
   );
 }
 
 export default function App() {
-  const runtime = useLocalRuntime(deepSeekAdapter);
+  const runtime = useLocalRuntime(deepSeekAdapter, {
+    adapters: {
+      attachments: new CompositeAttachmentAdapter([
+        new SimpleImageAttachmentAdapter(),
+        new SimpleTextAttachmentAdapter()
+      ]),
+      dictation: WebSpeechDictationAdapter.isSupported()
+        ? new WebSpeechDictationAdapter({ language: "zh-CN", interimResults: true })
+        : undefined
+    }
+  });
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>

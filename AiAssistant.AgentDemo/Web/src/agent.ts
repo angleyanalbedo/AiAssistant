@@ -3,10 +3,14 @@ import { editorCommands } from "./bridge";
 
 type ApiMessage = {
   role: string;
-  content: string | null;
+  content: string | ApiContentPart[] | null;
   tool_calls?: ToolCall[];
   tool_call_id?: string;
 };
+
+type ApiContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
 
 type ToolCall = {
   id: string;
@@ -67,13 +71,29 @@ const tools = [
   }
 ];
 
-function textOf(message: any): string {
-  if (typeof message.content === "string") return message.content;
-  if (!Array.isArray(message.content)) return "";
-  return message.content
-    .filter((part: any) => part.type === "text")
-    .map((part: any) => part.text)
-    .join("");
+function contentOf(message: any): string | ApiContentPart[] {
+  const parts = [
+    ...(Array.isArray(message.content) ? message.content : []),
+    ...(Array.isArray(message.attachments)
+      ? message.attachments.flatMap((attachment: any) => attachment.content ?? [])
+      : [])
+  ];
+
+  if (parts.length === 0)
+    return typeof message.content === "string" ? message.content : "";
+
+  const result: ApiContentPart[] = [];
+  for (const part of parts) {
+    if (part.type === "text" && part.text)
+      result.push({ type: "text", text: part.text });
+    else if (part.type === "image" && part.image)
+      result.push({ type: "image_url", image_url: { url: part.image } });
+  }
+
+  if (result.every((part) => part.type === "text"))
+    return result.map((part) => part.type === "text" ? part.text : "").join("\n");
+
+  return result;
 }
 
 async function executeTool(call: ToolCall) {
@@ -192,7 +212,7 @@ export const deepSeekAdapter: ChatModelAdapter = {
       },
       ...messages.map((message: any) => ({
         role: message.role,
-        content: textOf(message)
+        content: contentOf(message)
       }))
     ];
 

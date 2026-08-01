@@ -9,6 +9,10 @@
 - `WebViewBridge.cs`：定义 Promise/RPC 消息格式。
 - `Web/`：assistant-ui、DeepSeek Agent Loop、Markdown 和编辑器命令前端。
 
+前端 Thread 使用 assistant-ui 官方 primitives，包含文件拖放/选择、附件预览、浏览器语音输入、消息编辑、分支切换、重新生成、停止生成和滚动到底部。文本附件会作为上下文发送给模型；图片附件需要当前配置的 DeepSeek 模型具备图片输入能力。
+
+语音输入基于 Web Speech API。`WidgetWebView` 只会为 `https://agent-ui.local` 自动允许麦克风权限；如果当前 WebView2 Runtime/Windows 环境不提供 Speech Recognition，assistant-ui 会自动隐藏语音按钮。
+
 ## 配置
 
 在 `config.json` 中填写 DeepSeek API Key：

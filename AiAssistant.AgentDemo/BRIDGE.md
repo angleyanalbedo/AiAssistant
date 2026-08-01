@@ -13,6 +13,8 @@
 
 宿主 IDE 只负责提供本地能力，不需要理解 assistant-ui 或 DeepSeek 协议。
 
+Handler 与测试窗体分离：`AgentBridgeHandler.cs` 提供通用工具，`IEditorHostAdapter` 只保留不同 IDE 的编辑器差异。`Main.cs` 只是 Demo，接入其他 IDE 不需要复制它。
+
 ## 分发内容
 
 接入另一个 WinForms IDE 时，至少需要：
@@ -20,6 +22,8 @@
 ```text
 WidgetWebView.cs
 WebViewBridge.cs
+AgentBridgeHandler.cs
+AgentConfig.cs
 Web/
 ├─ index.html
 └─ assets/
@@ -35,7 +39,62 @@ Web/
 
 ## C# 接口
 
-宿主实现 `IWebViewBridgeHandler`：
+宿主可以直接使用 `AgentBridgeHandler`，只实现编辑器适配器：
+
+```csharp
+var handler = new AgentBridgeHandler(
+    AgentConfig.Load(),
+    new MyEditorAdapter(editor),
+    workspaceRoot);
+
+var chat = new WidgetWebView { Dock = DockStyle.Fill, BridgeHandler = handler };
+```
+
+如果编辑器控件必须在 UI 线程操作，传入一个 UI dispatcher；通用文件和命令工具不会占用 UI 线程。
+
+### `RunOnUiThreadAsync`
+
+WebView2 收到 JavaScript Bridge 请求时，回调线程不一定是 WinForms UI 线程。凡是访问编辑器控件的适配器方法，都必须切换到 UI 线程；否则会触发 WinForms 的跨线程异常。
+
+标准 WinForms 实现如下：
+
+```csharp
+private Task<object?> RunOnUiThreadAsync(Func<Task<object?>> operation)
+{
+    if (InvokeRequired)
+    {
+        var completion = new TaskCompletionSource<object?>();
+        BeginInvoke(async () =>
+        {
+            try
+            {
+                completion.SetResult(await operation());
+            }
+            catch (Exception ex)
+            {
+                completion.SetException(ex);
+            }
+        });
+        return completion.Task;
+    }
+
+    return operation();
+}
+```
+
+传入 Handler：
+
+```csharp
+var handler = new AgentBridgeHandler(
+    config,
+    new MyEditorAdapter(editor),
+    workspaceRoot,
+    RunOnUiThreadAsync);
+```
+
+如果 IDE 的 `EditorAdapter` 已经自行保证 UI 线程调用，可以省略最后一个参数。此时 Handler 会直接调用适配器；通用的文件、搜索和命令工具仍然可以正常执行。
+
+底层接口仍然是 `IWebViewBridgeHandler`：
 
 ```csharp
 public interface IWebViewBridgeHandler
@@ -227,6 +286,26 @@ JavaScript Bridge 会根据 `id` 将响应还原成对应 Promise。
 ### `focus_editor`
 
 聚焦宿主编辑器，无参数。
+
+### 通用工作区工具
+
+以下工具由 `AgentBridgeHandler` 统一提供，路径只能位于 `workspaceRoot` 内：
+
+- `read_file(path)`
+- `write_file(path, content)`
+- `search_files(query, path?, maxResults?)`
+- `list_files(path?, recursive?)`
+- `run_command(command, workingDirectory?, timeoutMs?)`
+- `run_build(workingDirectory?)`
+- `run_tests(workingDirectory?)`
+
+### 编辑器适配器工具
+
+以下工具由 `IEditorHostAdapter` 实现：
+
+- `get_diagnostics`
+- `open_file(path)`
+- `save_document`
 
 ## UI Command 与 Agent Tool
 

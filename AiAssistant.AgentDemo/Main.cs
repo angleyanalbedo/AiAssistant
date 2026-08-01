@@ -2,12 +2,14 @@ using System.Text.Json;
 
 namespace AiAssistant.AgentDemo;
 
-public sealed class Main : Form, IWebViewBridgeHandler
+public sealed class Main : Form, IEditorHostAdapter
 {
     private readonly RichTextBox _editor;
     private readonly WidgetWebView _agentWidget;
     private readonly AgentConfig _config;
     private readonly Label _status;
+    private readonly AgentBridgeHandler _bridgeHandler;
+    private string _currentFilePath = "Program.cs";
 
     public Main()
     {
@@ -20,7 +22,12 @@ public sealed class Main : Form, IWebViewBridgeHandler
         _config = AgentConfig.Load();
         _editor = CreateEditor();
         _agentWidget = new WidgetWebView { Dock = DockStyle.Fill };
-        _agentWidget.BridgeHandler = this;
+        _bridgeHandler = new AgentBridgeHandler(
+            _config,
+            this,
+            Environment.CurrentDirectory,
+            RunOnUiThreadAsync);
+        _agentWidget.BridgeHandler = _bridgeHandler;
         _status = new Label
         {
             Dock = DockStyle.Bottom,
@@ -114,51 +121,40 @@ public sealed class Main : Form, IWebViewBridgeHandler
         return header;
     }
 
-    public Task<object?> HandleAsync(BridgeRequest request)
+    private Task<object?> RunOnUiThreadAsync(Func<Task<object?>> operation)
     {
         if (InvokeRequired)
         {
             var completion = new TaskCompletionSource<object?>();
             BeginInvoke(async () =>
             {
-                try { completion.SetResult(await HandleAsync(request)); }
+                try { completion.SetResult(await operation()); }
                 catch (Exception ex) { completion.SetException(ex); }
             });
             return completion.Task;
         }
 
-        object? result = request.Method switch
-        {
-            "get_config" => new
-            {
-                apiKey = _config.ApiKey,
-                baseUrl = _config.BaseUrl,
-                model = _config.Model
-            },
-            "get_editor_context" => new
-            {
-                language = "csharp",
-                fileName = "Program.cs",
-                cursor = _editor.SelectionStart,
-                selectionLength = _editor.SelectionLength
-            },
-            "read_selection" => new
-            {
-                text = _editor.SelectedText,
-                start = _editor.SelectionStart,
-                length = _editor.SelectionLength
-            },
-            "read_document" => new { text = _editor.Text, fileName = "Program.cs" },
-            "insert_at_cursor" => InsertAtCursor(GetString(request.Params, "code")),
-            "replace_selection" => ReplaceSelection(GetString(request.Params, "code")),
-            "focus_editor" => FocusEditor(),
-            _ => throw new InvalidOperationException($"未知 Bridge 方法：{request.Method}")
-        };
-
-        return Task.FromResult<object?>(result);
+        return operation();
     }
 
-    private object InsertAtCursor(string code)
+    public object GetEditorContext() => new
+    {
+        language = "csharp",
+        fileName = Path.GetFileName(_currentFilePath),
+        cursor = _editor.SelectionStart,
+        selectionLength = _editor.SelectionLength
+    };
+
+    public object ReadSelection() => new
+    {
+        text = _editor.SelectedText,
+        start = _editor.SelectionStart,
+        length = _editor.SelectionLength
+    };
+
+    public object ReadDocument() => new { text = _editor.Text, fileName = Path.GetFileName(_currentFilePath) };
+
+    public object InsertAtCursor(string code)
     {
         var position = _editor.SelectionStart;
         _editor.SelectedText = code;
@@ -169,7 +165,7 @@ public sealed class Main : Form, IWebViewBridgeHandler
         return new { inserted = true, position, length = code.Length };
     }
 
-    private object ReplaceSelection(string code)
+    public object ReplaceSelection(string code)
     {
         var position = _editor.SelectionStart;
         var replacedLength = _editor.SelectionLength;
@@ -181,20 +177,32 @@ public sealed class Main : Form, IWebViewBridgeHandler
         return new { replaced = true, position, oldLength = replacedLength, newLength = code.Length };
     }
 
-    private object FocusEditor()
+    public object FocusEditor()
     {
         _editor.Focus();
         return new { focused = true };
     }
 
+    public object GetDiagnostics() => new { diagnostics = Array.Empty<object>(), source = "demo-editor" };
+
+    public object OpenFile(string path)
+    {
+        _currentFilePath = path;
+        _editor.Text = File.ReadAllText(path);
+        _editor.SelectionStart = 0;
+        _editor.SelectionLength = 0;
+        SetStatus($"已打开 {path}");
+        return new { opened = true, path, length = _editor.TextLength };
+    }
+
+    public object SaveDocument()
+    {
+        File.WriteAllText(_currentFilePath, _editor.Text);
+        _editor.Modified = false;
+        SetStatus($"已保存 {_currentFilePath}");
+        return new { saved = true, path = _currentFilePath };
+    }
+
     private void SetStatus(string text) => _status.Text = $"{DateTime.Now:HH:mm:ss} · {text}";
 
-    private static string GetString(JsonElement element, string property)
-    {
-        if (element.ValueKind == JsonValueKind.Object &&
-            element.TryGetProperty(property, out var value))
-            return value.GetString() ?? "";
-
-        throw new ArgumentException($"缺少参数：{property}");
-    }
 }

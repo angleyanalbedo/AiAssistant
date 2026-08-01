@@ -83,9 +83,19 @@ const ToolApprovalCard: ToolCallMessagePartComponent<Record<string, unknown>, un
   respondToApproval,
   result
 }) => {
-  const isInsert = toolName === "insert_at_cursor";
-  const title = isInsert ? "在光标处插入代码" : "替换当前选区";
+  const titles: Record<string, string> = {
+    insert_at_cursor: "在光标处插入代码",
+    replace_selection: "替换当前选区",
+    write_file: "写入文件",
+    run_command: "运行命令",
+    run_build: "运行项目构建",
+    run_tests: "运行项目测试",
+    open_file: "打开文件",
+    save_document: "保存当前文档"
+  };
+  const title = titles[toolName] ?? `执行工具：${toolName}`;
   const code = typeof args.code === "string" ? args.code : "";
+  const detail = code || JSON.stringify(args, null, 2);
 
   return (
     <section className="tool-approval-card">
@@ -94,7 +104,7 @@ const ToolApprovalCard: ToolCallMessagePartComponent<Record<string, unknown>, un
         {approval?.approved === true && <small>已允许</small>}
         {approval?.approved === false && <small className="denied">已拒绝</small>}
       </div>
-      {code && <pre><code>{code}</code></pre>}
+      {detail && detail !== "{}" && <pre><code>{detail}</code></pre>}
       {approval?.approved === undefined && (
         <div className="tool-approval-actions">
           <button

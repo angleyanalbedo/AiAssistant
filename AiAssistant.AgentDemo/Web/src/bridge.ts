@@ -66,5 +66,18 @@ export const editorCommands = {
   readDocument: () => invokeHost<{ text: string }>("read_document"),
   insertAtCursor: (code: string) => invokeHost("insert_at_cursor", { code }),
   replaceSelection: (code: string) => invokeHost("replace_selection", { code }),
-  focusEditor: () => invokeHost("focus_editor")
+  focusEditor: () => invokeHost("focus_editor"),
+  getDiagnostics: () => invokeHost("get_diagnostics"),
+  openFile: (path: string) => invokeHost("open_file", { path }),
+  saveDocument: () => invokeHost("save_document"),
+  readFile: (path: string) => invokeHost("read_file", { path }),
+  writeFile: (path: string, content: string) => invokeHost("write_file", { path, content }),
+  searchFiles: (query: string, path?: string, maxResults?: number) =>
+    invokeHost("search_files", { query, path, maxResults }),
+  listFiles: (path?: string, recursive?: boolean) =>
+    invokeHost("list_files", { path, recursive }),
+  runCommand: (command: string, workingDirectory?: string, timeoutMs?: number) =>
+    invokeHost("run_command", { command, workingDirectory, timeoutMs }),
+  runBuild: (workingDirectory?: string) => invokeHost("run_build", { workingDirectory }),
+  runTests: (workingDirectory?: string) => invokeHost("run_tests", { workingDirectory })
 };

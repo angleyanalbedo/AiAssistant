@@ -18,6 +18,28 @@ type ToolCall = {
   function: { name: string; arguments: string };
 };
 
+const genericToolDefinitions = [
+  ["read_file", "读取工作区内文件", { path: { type: "string" } }],
+  ["write_file", "写入工作区内文件", { path: { type: "string" }, content: { type: "string" } }],
+  ["search_files", "在工作区文件中搜索文本", { query: { type: "string" }, path: { type: "string" }, maxResults: { type: "integer" } }],
+  ["list_files", "列出工作区文件", { path: { type: "string" }, recursive: { type: "boolean" } }],
+  ["run_command", "在工作区目录运行命令", { command: { type: "string" }, workingDirectory: { type: "string" }, timeoutMs: { type: "integer" } }],
+  ["run_build", "运行 dotnet build", { workingDirectory: { type: "string" } }],
+  ["run_tests", "运行 dotnet test", { workingDirectory: { type: "string" } }],
+  ["get_diagnostics", "获取当前编辑器诊断信息", {}],
+  ["open_file", "打开工作区内文件到编辑器", { path: { type: "string" } }],
+  ["save_document", "保存当前编辑器文档", {}],
+  ["get_config", "读取当前模型配置", {}],
+  ["focus_editor", "聚焦当前编辑器", {}]
+].map(([name, description, properties]) => ({
+  type: "function",
+  function: {
+    name,
+    description,
+    parameters: { type: "object", properties, additionalProperties: false }
+  }
+}));
+
 const tools = [
   {
     type: "function",
@@ -68,7 +90,8 @@ const tools = [
         additionalProperties: false
       }
     }
-  }
+  },
+  ...genericToolDefinitions
 ];
 
 function contentOf(message: any): string | ApiContentPart[] {
@@ -100,6 +123,30 @@ async function executeTool(call: ToolCall) {
   const args = JSON.parse(call.function.arguments || "{}");
 
   switch (call.function.name) {
+    case "get_config":
+      return editorCommands.getConfig();
+    case "focus_editor":
+      return editorCommands.focusEditor();
+    case "get_diagnostics":
+      return editorCommands.getDiagnostics();
+    case "open_file":
+      return editorCommands.openFile(args.path);
+    case "save_document":
+      return editorCommands.saveDocument();
+    case "read_file":
+      return editorCommands.readFile(args.path);
+    case "write_file":
+      return editorCommands.writeFile(args.path, args.content);
+    case "search_files":
+      return editorCommands.searchFiles(args.query, args.path, args.maxResults);
+    case "list_files":
+      return editorCommands.listFiles(args.path, args.recursive);
+    case "run_command":
+      return editorCommands.runCommand(args.command, args.workingDirectory, args.timeoutMs);
+    case "run_build":
+      return editorCommands.runBuild(args.workingDirectory);
+    case "run_tests":
+      return editorCommands.runTests(args.workingDirectory);
     case "get_editor_context":
       return editorCommands.getContext();
     case "read_selection":
@@ -116,7 +163,10 @@ async function executeTool(call: ToolCall) {
 }
 
 function requiresApproval(toolName: string) {
-  return toolName === "insert_at_cursor" || toolName === "replace_selection";
+  return [
+    "insert_at_cursor", "replace_selection", "write_file", "run_command",
+    "run_build", "run_tests", "open_file", "save_document"
+  ].includes(toolName);
 }
 
 function toToolPart(call: ToolCall) {

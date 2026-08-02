@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiAssistant.AgentDemo;
 
@@ -90,26 +90,26 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         };
     }
 
-    private async Task<object> ReadFileAsync(JsonElement parameters)
+    private async Task<object> ReadFileAsync(JObject parameters)
     {
         var path = GetWorkspacePath(GetString(parameters, "path"));
         var info = new FileInfo(path);
         if (info.Length > 2 * 1024 * 1024)
             throw new InvalidOperationException("文件超过 2 MB，拒绝直接读取。");
 
-        return new { path = ToWorkspacePath(path), text = await File.ReadAllTextAsync(path) };
+        return new { path = ToWorkspacePath(path), text = await Task.Run(() => File.ReadAllText(path)) };
     }
 
-    private async Task<object> WriteFileAsync(JsonElement parameters)
+    private async Task<object> WriteFileAsync(JObject parameters)
     {
         var path = GetWorkspacePath(GetString(parameters, "path"));
         var content = GetString(parameters, "content");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, content);
+        await Task.Run(() => File.WriteAllText(path, content));
         return new { path = ToWorkspacePath(path), written = true, length = content.Length };
     }
 
-    private object ListFiles(JsonElement parameters)
+    private object ListFiles(JObject parameters)
     {
         var path = GetWorkspacePath(GetOptionalString(parameters, "path") ?? ".");
         var recursive = GetOptionalBoolean(parameters, "recursive") ?? false;
@@ -122,11 +122,11 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         return new { path = ToWorkspacePath(path), files };
     }
 
-    private object SearchFiles(JsonElement parameters)
+    private object SearchFiles(JObject parameters)
     {
         var query = GetString(parameters, "query");
         var root = GetWorkspacePath(GetOptionalString(parameters, "path") ?? ".");
-        var maxResults = Math.Clamp(GetOptionalInt(parameters, "maxResults") ?? 50, 1, 200);
+        var maxResults = Clamp(GetOptionalInt(parameters, "maxResults") ?? 50, 1, 200);
         var results = new List<object>();
 
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Where(IsAllowedPath))
@@ -138,7 +138,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
             for (var index = 0; index < lines.Length && results.Count < maxResults; index++)
             {
-                if (lines[index].Contains(query, StringComparison.OrdinalIgnoreCase))
+                if (lines[index].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                     results.Add(new { path = ToWorkspacePath(file), line = index + 1, text = lines[index].Trim() });
             }
         }
@@ -146,15 +146,15 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         return new { query, results };
     }
 
-    private async Task<object> RunCommandAsync(JsonElement parameters, string? fixedCommand = null)
+    private async Task<object> RunCommandAsync(JObject parameters, string? fixedCommand = null)
     {
         var command = fixedCommand ?? GetString(parameters, "command");
         var workingDirectory = GetWorkspacePath(GetOptionalString(parameters, "workingDirectory") ?? ".");
-        var timeoutMs = Math.Clamp(GetOptionalInt(parameters, "timeoutMs") ?? 30_000, 1_000, 120_000);
+        var timeoutMs = Clamp(GetOptionalInt(parameters, "timeoutMs") ?? 30_000, 1_000, 120_000);
         var startInfo = new ProcessStartInfo
         {
-            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
-            Arguments = OperatingSystem.IsWindows() ? $"/d /s /c \"{command}\"" : $"-lc \"{command.Replace("\"", "\\\"")}\"",
+            FileName = IsWindows() ? "cmd.exe" : "/bin/sh",
+            Arguments = IsWindows() ? $"/d /s /c \"{command}\"" : $"-lc \"{command.Replace("\"", "\\\"")}\"",
             WorkingDirectory = workingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -168,11 +168,10 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         process.Start();
         var outputTask = process.StandardOutput.ReadToEndAsync();
         var errorTask = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(timeoutMs);
-        try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException)
+        var exited = await Task.Run(() => process.WaitForExit(timeoutMs));
+        if (!exited)
         {
-            try { process.Kill(entireProcessTree: true); } catch { }
+            try { process.Kill(); } catch { }
             return new { command, timedOut = true, exitCode = -1, stdout = await outputTask, stderr = await errorTask };
         }
 
@@ -181,7 +180,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
     private bool IsAllowedPath(string path)
     {
-        var relative = Path.GetRelativePath(_workspaceRoot, path);
+        var relative = GetRelativePath(_workspaceRoot, path);
         return !relative.StartsWith("..", StringComparison.Ordinal) &&
             !relative.Split(Path.DirectorySeparatorChar).Any(part =>
                 part.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
@@ -198,25 +197,35 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         return fullPath;
     }
 
-    private string ToWorkspacePath(string path) => Path.GetRelativePath(_workspaceRoot, path);
+    private string ToWorkspacePath(string path) => GetRelativePath(_workspaceRoot, path);
 
-    private static string GetString(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
-            ? value.GetString() ?? throw new ArgumentException($"参数不能为空：{property}")
-            : throw new ArgumentException($"缺少参数：{property}");
+    private static bool IsWindows() => Environment.OSVersion.Platform == PlatformID.Win32NT;
 
-    private static string? GetOptionalString(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
-            ? value.GetString()
-            : null;
+    private static string GetRelativePath(string root, string path)
+    {
+        var rootUri = new Uri(AppendDirectorySeparator(root));
+        var pathUri = new Uri(path);
+        return Uri.UnescapeDataString(rootUri.MakeRelativeUri(pathUri).ToString())
+            .Replace('/', Path.DirectorySeparatorChar);
+    }
 
-    private static int? GetOptionalInt(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && value.TryGetInt32(out var result)
-            ? result
-            : null;
+    private static string AppendDirectorySeparator(string path) =>
+        path.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+            ? path
+            : path + Path.DirectorySeparatorChar;
 
-    private static bool? GetOptionalBoolean(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? value.GetBoolean()
-            : null;
+    private static string GetString(JObject element, string property) =>
+        element[property]?.Value<string>() ?? throw new ArgumentException($"缺少参数：{property}");
+
+    private static string? GetOptionalString(JObject element, string property) =>
+        element[property]?.Value<string>();
+
+    private static int? GetOptionalInt(JObject element, string property) =>
+        element[property]?.Value<int?>();
+
+    private static bool? GetOptionalBoolean(JObject element, string property) =>
+        element[property]?.Value<bool?>();
+
+    private static int Clamp(int value, int minimum, int maximum) =>
+        value < minimum ? minimum : value > maximum ? maximum : value;
 }

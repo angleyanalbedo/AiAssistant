@@ -35,6 +35,7 @@ Web/
 
 ```xml
 <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
+<PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
 ```
 
 ## C# 接口

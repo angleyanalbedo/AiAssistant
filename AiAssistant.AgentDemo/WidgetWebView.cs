@@ -1,6 +1,6 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace AiAssistant.AgentDemo;
 
@@ -91,9 +91,7 @@ public sealed class WidgetWebView : UserControl
 
         try
         {
-            request = JsonSerializer.Deserialize<BridgeRequest>(
-                e.WebMessageAsJson,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            request = JsonConvert.DeserializeObject<BridgeRequest>(e.WebMessageAsJson);
 
             if (request is null || request.Kind != "request" || string.IsNullOrWhiteSpace(request.Id))
                 return;
@@ -113,6 +111,6 @@ public sealed class WidgetWebView : UserControl
 
     private void PostResponse(BridgeResponse response)
     {
-        _webView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(response));
+        _webView.CoreWebView2.PostWebMessageAsJson(JsonConvert.SerializeObject(response));
     }
 }

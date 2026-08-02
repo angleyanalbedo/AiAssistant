@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace AiAssistant.AgentDemo;
 
@@ -8,15 +8,16 @@ public sealed class AgentConfig
     public string BaseUrl { get; set; } = "https://api.deepseek.com";
     public string Model { get; set; } = "deepseek-v4-flash";
 
-    public static AgentConfig Load()
+    public static AgentConfig Load(string? path = null)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "config.json");
-        if (!File.Exists(path))
+        var configPath = string.IsNullOrWhiteSpace(path)
+            ? Path.Combine(AppContext.BaseDirectory, "config.json")
+            : Path.GetFullPath(path);
+
+        if (!File.Exists(configPath))
             return new AgentConfig();
 
-        return JsonSerializer.Deserialize<AgentConfig>(
-                   File.ReadAllText(path),
-                   new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        return JsonConvert.DeserializeObject<AgentConfig>(File.ReadAllText(configPath))
                ?? new AgentConfig();
     }
 }

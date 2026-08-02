@@ -1,5 +1,5 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiAssistant.AgentDemo;
 
@@ -14,33 +14,33 @@ public interface IWebViewBridgeHandler
 
 public sealed class BridgeRequest
 {
-    [JsonPropertyName("kind")]
+    [JsonProperty("kind")]
     public string Kind { get; set; } = "";
 
-    [JsonPropertyName("id")]
+    [JsonProperty("id")]
     public string Id { get; set; } = "";
 
-    [JsonPropertyName("method")]
+    [JsonProperty("method")]
     public string Method { get; set; } = "";
 
-    [JsonPropertyName("params")]
-    public JsonElement Params { get; set; }
+    [JsonProperty("params")]
+    public JObject Params { get; set; } = new JObject();
 }
 
 public sealed class BridgeResponse
 {
-    [JsonPropertyName("kind")]
-    public string Kind { get; init; } = "response";
+    [JsonProperty("kind")]
+    public string Kind { get; set; } = "response";
 
-    [JsonPropertyName("id")]
-    public string Id { get; init; } = "";
+    [JsonProperty("id")]
+    public string Id { get; set; } = "";
 
-    [JsonPropertyName("ok")]
-    public bool Ok { get; init; }
+    [JsonProperty("ok")]
+    public bool Ok { get; set; }
 
-    [JsonPropertyName("result")]
-    public object? Result { get; init; }
+    [JsonProperty("result")]
+    public object? Result { get; set; }
 
-    [JsonPropertyName("error")]
-    public string? Error { get; init; }
+    [JsonProperty("error")]
+    public string? Error { get; set; }
 }

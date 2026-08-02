@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace AiAssistant.AgentDemo;
 
 public sealed class Main : Form, IEditorHostAdapter

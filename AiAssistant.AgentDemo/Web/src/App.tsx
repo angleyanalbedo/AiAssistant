@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActionBarPrimitive,
   AttachmentPrimitive,
@@ -35,12 +35,16 @@ import {
   CornerDownLeft,
   FileText,
   Mic,
+  Moon,
   History,
   Paperclip,
   Pencil,
   Plus,
   RefreshCw,
+  ShieldCheck,
+  ShieldOff,
   Square,
+  Sun,
   Trash2,
   X
 } from "lucide-react";
@@ -351,6 +355,22 @@ function ThreadListItem({ close }: { close: () => void }) {
 
 function ChatShell() {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [fullAccess, setFullAccess] = useState(() =>
+    window.localStorage.getItem("aiassistant.ide:full-access") === "true"
+  );
+  const [theme, setTheme] = useState<"dark" | "light">(() =>
+    window.localStorage.getItem("aiassistant.ide:theme") === "light" ? "light" : "dark"
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    window.localStorage.setItem("aiassistant.ide:theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    window.localStorage.setItem("aiassistant.ide:full-access", String(fullAccess));
+  }, [fullAccess]);
 
   return (
     <div className="chat-shell">
@@ -364,14 +384,35 @@ function ChatShell() {
         >
           <History />
         </button>
-        <ThreadListPrimitive.New
-          className="header-button"
-          aria-label="新建会话"
-          title="新建会话"
-          onClick={() => setHistoryOpen(false)}
-        >
-          <Plus />
-        </ThreadListPrimitive.New>
+        <div className="header-actions">
+          <button
+            type="button"
+            className={`header-button access-button${fullAccess ? " full-access" : ""}`}
+            aria-pressed={fullAccess}
+            aria-label={fullAccess ? "关闭完全模式，恢复工具审批" : "打开完全模式，危险工具不再审批"}
+            title={fullAccess ? "完全模式：危险工具直接执行" : "审计模式：危险工具执行前需批准"}
+            onClick={() => setFullAccess((enabled) => !enabled)}
+          >
+            {fullAccess ? <ShieldOff /> : <ShieldCheck />}
+          </button>
+          <button
+            type="button"
+            className="header-button"
+            aria-label={theme === "dark" ? "切换到亮色主题" : "切换到暗色主题"}
+            title={theme === "dark" ? "切换到亮色主题" : "切换到暗色主题"}
+            onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+          >
+            {theme === "dark" ? <Sun /> : <Moon />}
+          </button>
+          <ThreadListPrimitive.New
+            className="header-button"
+            aria-label="新建会话"
+            title="新建会话"
+            onClick={() => setHistoryOpen(false)}
+          >
+            <Plus />
+          </ThreadListPrimitive.New>
+        </div>
       </header>
 
       {historyOpen && (

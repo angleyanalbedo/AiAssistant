@@ -163,6 +163,9 @@ async function executeTool(call: ToolCall) {
 }
 
 function requiresApproval(toolName: string) {
+  if (window.localStorage.getItem("aiassistant.ide:full-access") === "true")
+    return false;
+
   return [
     "insert_at_cursor", "replace_selection", "write_file", "run_command",
     "run_build", "run_tests", "open_file", "save_document"

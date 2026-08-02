@@ -6,8 +6,8 @@
   font-synthesis: none;
 }
 
-@media (prefers-color-scheme: light) {
-  :root { color: #27272a; background: #ffffff; }
+html[data-theme="light"] {
+  & { color: #27272a; background: #ffffff; }
   .chat-shell { background: #ffffff; }
   .chat-header { border-bottom-color: #e4e4e7; background: #fafafa; }
   .chat-header-title { color: #52525b; }
@@ -99,12 +99,16 @@ button { color: inherit; }
   background: #19191b;
 }
 .chat-header-title { color: #b9b9bf; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.header-actions { display: flex; align-items: center; gap: 2px; }
 .header-button {
   width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
   border: 0; border-radius: 7px; color: #a1a1a8; background: transparent; cursor: pointer;
 }
 .header-button:hover { color: #f4f4f5; background: #2b2b2f; }
 .header-button svg { width: 16px; height: 16px; }
+.access-button:not(.full-access) { color: #79b88c; }
+.access-button.full-access { color: #fb7185; background: rgba(244,63,94,.1); }
+.access-button.full-access:hover { color: #fda4af; background: rgba(244,63,94,.17); }
 .chat-main { height: calc(100% - 42px); }
 .thread { height: 100%; background: #171717; }
 
@@ -510,7 +514,7 @@ button { color: inherit; }
   .suggestions button { padding: 5px 9px; font-size: 10px; }
 }
 
-@media (prefers-color-scheme: light) {
+html[data-theme="light"] {
   .chat-shell { background: #ffffff; }
   .chat-header { border-bottom-color: #e4e4e7; background: #fafafa; }
   .chat-header-title { color: #52525b; }
@@ -528,8 +532,8 @@ button { color: inherit; }
 }
 
 /* Keep theme overrides last so they win over the dark defaults above. */
-@media (prefers-color-scheme: light) {
-  :root { color: #27272a; background: #ffffff; }
+html[data-theme="light"] {
+  & { color: #27272a; background: #ffffff; }
   .thread { background: #ffffff; }
   .welcome h1 { color: #18181b; }
   .message-content { color: #27272a; }

@@ -34,8 +34,14 @@ Web/
 项目需要引用：
 
 ```xml
-<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
+<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2210.55" />
 <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+<PackageReference Include="DockPanelSuite" Version="3.1.1" />
+<PackageReference Include="DockPanelSuite.ThemeVS2015" Version="3.1.1" />
+<PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net45" Version="1.0.3">
+  <PrivateAssets>all</PrivateAssets>
+  <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+</PackageReference>
 ```
 
 ## C# 接口

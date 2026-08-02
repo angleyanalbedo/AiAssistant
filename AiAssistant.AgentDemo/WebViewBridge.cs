@@ -1,7 +1,9 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using System.Threading.Tasks;
 
-namespace AiAssistant.AgentDemo;
+namespace AiAssistant.AgentDemo
+{
 
 /// <summary>
 /// 宿主 IDE 需要实现的唯一 Bridge 接口。
@@ -43,4 +45,5 @@ public sealed class BridgeResponse
 
     [JsonProperty("error")]
     public string? Error { get; set; }
+}
 }

@@ -1,8 +1,14 @@
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 
-namespace AiAssistant.AgentDemo;
+namespace AiAssistant.AgentDemo
+{
 
 /// <summary>
 /// IDE-specific operations. Each host IDE implements this small adapter.
@@ -228,4 +234,5 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
     private static int Clamp(int value, int minimum, int maximum) =>
         value < minimum ? minimum : value > maximum ? maximum : value;
+}
 }

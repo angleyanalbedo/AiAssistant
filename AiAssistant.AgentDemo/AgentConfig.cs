@@ -1,6 +1,9 @@
 using Newtonsoft.Json;
+using System;
+using System.IO;
 
-namespace AiAssistant.AgentDemo;
+namespace AiAssistant.AgentDemo
+{
 
 public sealed class AgentConfig
 {
@@ -11,7 +14,7 @@ public sealed class AgentConfig
     public static AgentConfig Load(string? path = null)
     {
         var configPath = string.IsNullOrWhiteSpace(path)
-            ? Path.Combine(AppContext.BaseDirectory, "config.json")
+            ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json")
             : Path.GetFullPath(path);
 
         if (!File.Exists(configPath))
@@ -20,4 +23,5 @@ public sealed class AgentConfig
         return JsonConvert.DeserializeObject<AgentConfig>(File.ReadAllText(configPath))
                ?? new AgentConfig();
     }
+}
 }

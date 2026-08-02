@@ -1,206 +1,214 @@
-namespace AiAssistant.AgentDemo;
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using WeifenLuo.WinFormsUI.Docking;
 
-public sealed class Main : Form, IEditorHostAdapter
+namespace AiAssistant.AgentDemo
 {
-    private readonly RichTextBox _editor;
-    private readonly WidgetWebView _agentWidget;
-    private readonly AgentConfig _config;
-    private readonly Label _status;
-    private readonly AgentBridgeHandler _bridgeHandler;
-    private string _currentFilePath = "Program.cs";
-
-    public Main()
+    public sealed class Main : Form, IEditorHostAdapter
     {
-        Text = "AiAssistant Agent + WinForms Bridge";
-        StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(860, 620);
-        Size = new Size(1120, 760);
-        BackColor = Color.FromArgb(22, 25, 30);
+        private readonly DockPanel _dockPanel;
+        private readonly RichTextBox _editor;
+        private readonly Label _status;
+        private readonly AgentConfig _config;
+        private readonly string _configPath;
+        private string _currentFilePath = "Program.cs";
 
-        _config = AgentConfig.Load();
-        _editor = CreateEditor();
-        _agentWidget = new WidgetWebView { Dock = DockStyle.Fill };
-        _bridgeHandler = new AgentBridgeHandler(
-            _config,
-            this,
-            Environment.CurrentDirectory,
-            RunOnUiThreadAsync);
-        _agentWidget.BridgeHandler = _bridgeHandler;
-        _status = new Label
+        public Main()
         {
-            Dock = DockStyle.Bottom,
-            Height = 26,
-            Padding = new Padding(10, 4, 0, 0),
-            ForeColor = Color.FromArgb(150, 160, 175),
-            BackColor = Color.FromArgb(17, 20, 25),
-            Text = "就绪 · 选中左侧代码后，可让 Agent 读取、替换或在光标处插入"
-        };
+            Text = "AiAssistant Agent Demo";
+            StartPosition = FormStartPosition.CenterScreen;
+            MinimumSize = new Size(1000, 650);
+            Size = new Size(1280, 800);
 
-        var split = new SplitContainer
-        {
-            Dock = DockStyle.Fill,
-            SplitterWidth = 5,
-            FixedPanel = FixedPanel.Panel2,
-            BackColor = Color.FromArgb(45, 50, 60)
-        };
+            _configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
+            EnsureConfigFile();
+            _config = AgentConfig.Load(_configPath);
 
-        split.Panel1.Controls.Add(_editor);
-        split.Panel1.Controls.Add(CreateEditorHeader());
-        split.Panel2.Controls.Add(_agentWidget);
-
-        Controls.Add(split);
-        Controls.Add(_status);
-
-        Shown += (_, _) => ConfigureSplitContainer(split);
-    }
-
-    private static void ConfigureSplitContainer(SplitContainer split)
-    {
-        const int editorMinWidth = 420;
-        const int chatMinWidth = 340;
-        const int preferredChatWidth = 420;
-
-        // SplitContainer 在构造阶段仍是默认小尺寸，必须等窗体完成布局后设置。
-        split.Panel1MinSize = editorMinWidth;
-        split.Panel2MinSize = chatMinWidth;
-
-        var minimumDistance = split.Panel1MinSize;
-        var maximumDistance = split.Width - split.Panel2MinSize;
-        var preferredDistance = split.Width - preferredChatWidth - split.SplitterWidth;
-
-        split.SplitterDistance = Math.Clamp(
-            preferredDistance,
-            minimumDistance,
-            maximumDistance);
-    }
-
-    private static RichTextBox CreateEditor()
-    {
-        return new RichTextBox
-        {
-            Dock = DockStyle.Fill,
-            BorderStyle = BorderStyle.None,
-            BackColor = Color.FromArgb(14, 17, 22),
-            ForeColor = Color.FromArgb(216, 222, 233),
-            SelectionColor = Color.FromArgb(216, 222, 233),
-            Font = new Font("Cascadia Code", 11F),
-            AcceptsTab = true,
-            WordWrap = false,
-            Text = """
-                   using System;
-
-                   public static class PriceCalculator
-                   {
-                       public static decimal Calculate(decimal price, int count)
-                       {
-                           // 选中这个方法，然后让右侧 Agent 重构或解释
-                           return price * count;
-                       }
-                   }
-                   """
-        };
-    }
-
-    private static Control CreateEditorHeader()
-    {
-        var header = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 42,
-            BackColor = Color.FromArgb(25, 29, 36)
-        };
-        header.Controls.Add(new Label
-        {
-            AutoSize = true,
-            Location = new Point(14, 13),
-            ForeColor = Color.FromArgb(205, 211, 222),
-            Text = "Program.cs  ·  测试编辑器"
-        });
-        return header;
-    }
-
-    private Task<object?> RunOnUiThreadAsync(Func<Task<object?>> operation)
-    {
-        if (InvokeRequired)
-        {
-            var completion = new TaskCompletionSource<object?>();
-            BeginInvoke(async () =>
+            _status = new Label
             {
-                try { completion.SetResult(await operation()); }
-                catch (Exception ex) { completion.SetException(ex); }
-            });
-            return completion.Task;
+                Dock = DockStyle.Bottom,
+                Height = 24,
+                Padding = new Padding(8, 4, 0, 0),
+                Text = "就绪"
+            };
+
+            _dockPanel = new DockPanel
+            {
+                Dock = DockStyle.Fill,
+                DocumentStyle = DocumentStyle.DockingWindow,
+                BackColor = Color.FromArgb(30, 30, 30)
+            };
+            _dockPanel.Theme = new VS2015DarkTheme();
+
+            _editor = CreateEditor();
+            var editorDocument = new EditorDockContent(_editor) { Text = "Program.cs" };
+            editorDocument.Show(_dockPanel, DockState.Document);
+
+            var handler = new AgentBridgeHandler(
+                _config,
+                this,
+                AppDomain.CurrentDomain.BaseDirectory,
+                RunOnUiThreadAsync);
+
+            var chat = new ChatDockContent(handler);
+            chat.Show(_dockPanel, DockState.DockRight);
+
+            Controls.Add(_dockPanel);
+            Controls.Add(_status);
         }
 
-        return operation();
+        private void EnsureConfigFile()
+        {
+            if (File.Exists(_configPath)) return;
+
+            File.WriteAllText(_configPath,
+                "{\r\n" +
+                "  \"ApiKey\": \"\",\r\n" +
+                "  \"BaseUrl\": \"https://api.deepseek.com\",\r\n" +
+                "  \"Model\": \"deepseek-v4-flash\"\r\n" +
+                "}");
+        }
+
+        private static RichTextBox CreateEditor()
+        {
+            return new RichTextBox
+            {
+                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyle.None,
+                BackColor = Color.FromArgb(14, 17, 22),
+                ForeColor = Color.FromArgb(216, 222, 233),
+                Font = new Font("Consolas", 11F),
+                AcceptsTab = true,
+                WordWrap = false,
+                Text =
+                    "using System;\r\n\r\n" +
+                    "public static class PriceCalculator\r\n" +
+                    "{\r\n" +
+                    "    public static decimal Calculate(decimal price, int count)\r\n" +
+                    "    {\r\n" +
+                    "        return price * count;\r\n" +
+                    "    }\r\n" +
+                    "}"
+            };
+        }
+
+        private Task<object?> RunOnUiThreadAsync(Func<Task<object?>> operation)
+        {
+            var completion = new TaskCompletionSource<object?>();
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action(async delegate
+                {
+                    try { completion.SetResult(await operation()); }
+                    catch (Exception ex) { completion.SetException(ex); }
+                }));
+                return completion.Task;
+            }
+
+            return operation();
+        }
+
+        public object GetEditorContext()
+        {
+            return new
+            {
+                language = "csharp",
+                fileName = Path.GetFileName(_currentFilePath),
+                cursor = _editor.SelectionStart,
+                selectionLength = _editor.SelectionLength
+            };
+        }
+
+        public object ReadSelection()
+        {
+            return new { text = _editor.SelectedText, start = _editor.SelectionStart, length = _editor.SelectionLength };
+        }
+
+        public object ReadDocument()
+        {
+            return new { text = _editor.Text, fileName = Path.GetFileName(_currentFilePath) };
+        }
+
+        public object InsertAtCursor(string code)
+        {
+            var position = _editor.SelectionStart;
+            _editor.SelectedText = code;
+            _editor.SelectionStart = position + code.Length;
+            _editor.SelectionLength = 0;
+            _editor.Focus();
+            SetStatus("已在光标处插入代码");
+            return new { inserted = true, position, length = code.Length };
+        }
+
+        public object ReplaceSelection(string code)
+        {
+            var position = _editor.SelectionStart;
+            var oldLength = _editor.SelectionLength;
+            _editor.SelectedText = code;
+            _editor.SelectionStart = position + code.Length;
+            _editor.SelectionLength = 0;
+            _editor.Focus();
+            SetStatus("已替换当前选区");
+            return new { replaced = true, position, oldLength = oldLength, newLength = code.Length };
+        }
+
+        public object FocusEditor()
+        {
+            _editor.Focus();
+            return new { focused = true };
+        }
+
+        public object GetDiagnostics()
+        {
+            return new { diagnostics = new object[0], source = "demo-editor" };
+        }
+
+        public object OpenFile(string path)
+        {
+            _currentFilePath = path;
+            _editor.Text = File.ReadAllText(path);
+            _editor.SelectionStart = 0;
+            _editor.SelectionLength = 0;
+            SetStatus("已打开 " + path);
+            return new { opened = true, path = path, length = _editor.TextLength };
+        }
+
+        public object SaveDocument()
+        {
+            File.WriteAllText(_currentFilePath, _editor.Text);
+            _editor.Modified = false;
+            SetStatus("已保存 " + _currentFilePath);
+            return new { saved = true, path = _currentFilePath };
+        }
+
+        private void SetStatus(string text)
+        {
+            _status.Text = DateTime.Now.ToString("HH:mm:ss") + " · " + text;
+        }
     }
 
-    public object GetEditorContext() => new
+    internal sealed class EditorDockContent : DockContent
     {
-        language = "csharp",
-        fileName = Path.GetFileName(_currentFilePath),
-        cursor = _editor.SelectionStart,
-        selectionLength = _editor.SelectionLength
-    };
-
-    public object ReadSelection() => new
-    {
-        text = _editor.SelectedText,
-        start = _editor.SelectionStart,
-        length = _editor.SelectionLength
-    };
-
-    public object ReadDocument() => new { text = _editor.Text, fileName = Path.GetFileName(_currentFilePath) };
-
-    public object InsertAtCursor(string code)
-    {
-        var position = _editor.SelectionStart;
-        _editor.SelectedText = code;
-        _editor.SelectionStart = position + code.Length;
-        _editor.SelectionLength = 0;
-        _editor.Focus();
-        SetStatus($"已在位置 {position} 插入 {code.Length} 个字符");
-        return new { inserted = true, position, length = code.Length };
+        public EditorDockContent(Control editor)
+        {
+            Controls.Add(editor);
+            ShowHint = DockState.Document;
+        }
     }
 
-    public object ReplaceSelection(string code)
+    internal sealed class ChatDockContent : DockContent
     {
-        var position = _editor.SelectionStart;
-        var replacedLength = _editor.SelectionLength;
-        _editor.SelectedText = code;
-        _editor.SelectionStart = position + code.Length;
-        _editor.SelectionLength = 0;
-        _editor.Focus();
-        SetStatus($"已替换 {replacedLength} 个字符，新内容 {code.Length} 个字符");
-        return new { replaced = true, position, oldLength = replacedLength, newLength = code.Length };
+        public ChatDockContent(AgentBridgeHandler handler)
+        {
+            Text = "AI 助手";
+            ShowHint = DockState.DockRight;
+            DockAreas = DockAreas.DockRight | DockAreas.Float;
+            MinimumSize = new Size(360, 400);
+            var widget = new WidgetWebView { Dock = DockStyle.Fill, BridgeHandler = handler };
+            Controls.Add(widget);
+        }
     }
-
-    public object FocusEditor()
-    {
-        _editor.Focus();
-        return new { focused = true };
-    }
-
-    public object GetDiagnostics() => new { diagnostics = Array.Empty<object>(), source = "demo-editor" };
-
-    public object OpenFile(string path)
-    {
-        _currentFilePath = path;
-        _editor.Text = File.ReadAllText(path);
-        _editor.SelectionStart = 0;
-        _editor.SelectionLength = 0;
-        SetStatus($"已打开 {path}");
-        return new { opened = true, path, length = _editor.TextLength };
-    }
-
-    public object SaveDocument()
-    {
-        File.WriteAllText(_currentFilePath, _editor.Text);
-        _editor.Modified = false;
-        SetStatus($"已保存 {_currentFilePath}");
-        return new { saved = true, path = _currentFilePath };
-    }
-
-    private void SetStatus(string text) => _status.Text = $"{DateTime.Now:HH:mm:ss} · {text}";
-
 }

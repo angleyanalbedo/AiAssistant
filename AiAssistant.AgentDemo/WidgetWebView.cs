@@ -1,8 +1,14 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Newtonsoft.Json;
+using System;
+using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
-namespace AiAssistant.AgentDemo;
+namespace AiAssistant.AgentDemo
+{
 
 public sealed class WidgetWebView : UserControl
 {
@@ -61,17 +67,16 @@ public sealed class WidgetWebView : UserControl
         };
         _webView.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
 
-        var webRoot = Path.Combine(AppContext.BaseDirectory, "Web");
+        var webRoot = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Web");
         var indexPath = Path.Combine(webRoot, "index.html");
 
         if (!File.Exists(indexPath))
         {
-            _webView.NavigateToString("""
-                <!doctype html><html><body style="font:16px Segoe UI;padding:24px">
-                <h2>前端资源尚未构建</h2>
-                <p>请在 AiAssistant.AgentDemo/Web 中执行 npm install 和 npm run build。</p>
-                </body></html>
-                """);
+            _webView.NavigateToString(
+                "<!doctype html><html><body style=\"font:16px Segoe UI;padding:24px\">" +
+                "<h2>前端资源尚未构建</h2>" +
+                "<p>请在 AiAssistant.AgentDemo/Web 中执行 npm install 和 npm run build。</p>" +
+                "</body></html>");
             return;
         }
 
@@ -113,4 +118,5 @@ public sealed class WidgetWebView : UserControl
     {
         _webView.CoreWebView2.PostWebMessageAsJson(JsonConvert.SerializeObject(response));
     }
+}
 }

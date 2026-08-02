@@ -36,6 +36,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
     private readonly IEditorHostAdapter _editor;
     private readonly string _workspaceRoot;
     private readonly Func<Func<Task<object>>, Task<object>> _uiDispatcher;
+    public AgentToolRegistry Tools { get; private set; }
 
     public AgentBridgeHandler(
         AgentConfig config,
@@ -47,60 +48,82 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         _editor = editor;
         _workspaceRoot = Path.GetFullPath(workspaceRoot);
         _uiDispatcher = uiDispatcher;
+        Tools = new AgentToolRegistry();
+        RegisterDefaultTools();
     }
 
     public Task<object> HandleAsync(BridgeRequest request)
     {
-        if (_uiDispatcher != null && RequiresUiThread(request.Method))
-            return _uiDispatcher(() => HandleCoreAsync(request));
-
         return HandleCoreAsync(request);
-    }
-
-    private static bool RequiresUiThread(string method)
-    {
-        switch (method)
-        {
-            case "get_editor_context":
-            case "read_selection":
-            case "read_document":
-            case "insert_at_cursor":
-            case "replace_selection":
-            case "focus_editor":
-            case "get_diagnostics":
-            case "open_file":
-            case "save_document":
-                return true;
-            default:
-                return false;
-        }
     }
 
     private async Task<object> HandleCoreAsync(BridgeRequest request)
     {
-        var method = request.Method;
-        switch (method)
+        if (request.Method == "get_config")
+            return new { apiKey = _config.ApiKey, baseUrl = _config.BaseUrl, model = _config.Model };
+        if (request.Method == "tools/list")
+            return Tools.GetDefinitions();
+
+        var toolName = request.Method;
+        var arguments = request.Params;
+        if (request.Method == "tools/call")
         {
-            case "get_config":
-                return new { apiKey = _config.ApiKey, baseUrl = _config.BaseUrl, model = _config.Model };
-            case "get_editor_context": return _editor.GetEditorContext();
-            case "read_selection": return _editor.ReadSelection();
-            case "read_document": return _editor.ReadDocument();
-            case "insert_at_cursor": return _editor.InsertAtCursor(GetString(request.Params, "code"));
-            case "replace_selection": return _editor.ReplaceSelection(GetString(request.Params, "code"));
-            case "focus_editor": return _editor.FocusEditor();
-            case "get_diagnostics": return _editor.GetDiagnostics();
-            case "open_file": return _editor.OpenFile(GetWorkspacePath(GetString(request.Params, "path")));
-            case "save_document": return _editor.SaveDocument();
-            case "read_file": return await ReadFileAsync(request.Params);
-            case "write_file": return await WriteFileAsync(request.Params);
-            case "search_files": return SearchFiles(request.Params);
-            case "list_files": return ListFiles(request.Params);
-            case "run_command": return await RunCommandAsync(request.Params);
-            case "run_build": return await RunCommandAsync(request.Params, "dotnet build");
-            case "run_tests": return await RunCommandAsync(request.Params, "dotnet test");
-            default: throw new InvalidOperationException("未知 Bridge 方法：" + method);
+            toolName = GetString(request.Params, "name");
+            arguments = request.Params["arguments"] as JObject ?? new JObject();
         }
+
+        AgentToolRegistration tool;
+        if (!Tools.TryGet(toolName, out tool))
+            throw new InvalidOperationException("未知 Bridge 方法或工具：" + toolName);
+
+        if (tool.RequiresUiThread && _uiDispatcher != null)
+            return await _uiDispatcher(() => tool.Execute(arguments));
+        return await tool.Execute(arguments);
+    }
+
+    private void RegisterDefaultTools()
+    {
+        Register("get_editor_context", "获取当前编辑器的文件名、语言、光标和选区信息", EmptySchema(), "read", p => FromValue(_editor.GetEditorContext()), true);
+        Register("read_selection", "读取当前编辑器选中的代码", EmptySchema(), "read", p => FromValue(_editor.ReadSelection()), true);
+        Register("read_document", "读取当前编辑器的完整文档", EmptySchema(), "read", p => FromValue(_editor.ReadDocument()), true);
+        Register("insert_at_cursor", "在编辑器当前光标处插入代码", Schema(new JProperty("code", StringProperty()), "code"), "write", p => FromValue(_editor.InsertAtCursor(GetString(p, "code"))), true);
+        Register("replace_selection", "替换编辑器当前选中的代码", Schema(new JProperty("code", StringProperty()), "code"), "write", p => FromValue(_editor.ReplaceSelection(GetString(p, "code"))), true);
+        Register("focus_editor", "聚焦当前编辑器", EmptySchema(), "safe", p => FromValue(_editor.FocusEditor()), true);
+        Register("get_diagnostics", "获取当前编辑器诊断信息", EmptySchema(), "read", p => FromValue(_editor.GetDiagnostics()), true);
+        Register("open_file", "打开工作区内文件到编辑器", Schema(new JProperty("path", StringProperty()), "path"), "write", p => FromValue(_editor.OpenFile(GetWorkspacePath(GetString(p, "path")))), true);
+        Register("save_document", "保存当前编辑器文档", EmptySchema(), "write", p => FromValue(_editor.SaveDocument()), true);
+        Register("read_file", "读取工作区内文件", Schema(new JProperty("path", StringProperty()), "path"), "read", ReadFileAsync);
+        Register("write_file", "写入工作区内文件", Schema(new JProperty("path", StringProperty()), new JProperty("content", StringProperty()), "path", "content"), "write", WriteFileAsync);
+        Register("search_files", "在工作区文件中搜索文本", Schema(new JProperty("query", StringProperty()), new JProperty("path", StringProperty()), new JProperty("maxResults", IntegerProperty()), "query"), "read", p => FromValue(SearchFiles(p)));
+        Register("list_files", "列出工作区文件", Schema(new JProperty("path", StringProperty()), new JProperty("recursive", BooleanProperty())), "read", p => FromValue(ListFiles(p)));
+        Register("run_command", "在工作区目录运行命令", Schema(new JProperty("command", StringProperty()), new JProperty("workingDirectory", StringProperty()), new JProperty("timeoutMs", IntegerProperty()), "command"), "execute", p => RunCommandAsync(p));
+        Register("run_build", "运行 dotnet build", Schema(new JProperty("workingDirectory", StringProperty())), "execute", p => RunCommandAsync(p, "dotnet build"));
+        Register("run_tests", "运行 dotnet test", Schema(new JProperty("workingDirectory", StringProperty())), "execute", p => RunCommandAsync(p, "dotnet test"));
+    }
+
+    private void Register(string name, string description, JObject schema, string risk, Func<JObject, Task<object>> execute, bool ui = false)
+    {
+        Tools.Register(name, description, schema, risk, execute, ui);
+    }
+
+    private static Task<object> FromValue(object value) { return Task.FromResult(value); }
+    private static JObject EmptySchema() { return Schema(); }
+    private static JObject StringProperty() { return new JObject { ["type"] = "string" }; }
+    private static JObject IntegerProperty() { return new JObject { ["type"] = "integer" }; }
+    private static JObject BooleanProperty() { return new JObject { ["type"] = "boolean" }; }
+    private static JObject Schema(params object[] items)
+    {
+        var properties = new JObject();
+        var required = new JArray();
+        foreach (var item in items)
+        {
+            var property = item as JProperty;
+            if (property != null) properties.Add(property);
+            else required.Add((string)item);
+        }
+        var schema = new JObject { ["type"] = "object", ["properties"] = properties, ["additionalProperties"] = false };
+        if (required.Count > 0) schema["required"] = required;
+        return schema;
     }
 
     private async Task<object> ReadFileAsync(JObject parameters)

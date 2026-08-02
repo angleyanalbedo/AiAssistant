@@ -31,6 +31,7 @@ function mockResult(method: string) {
   if (method === "read_selection") {
     return { text: "return price * count;", start: 0, length: 21 };
   }
+  if (method === "tools/list") return [];
   return { mock: true };
 }
 
@@ -79,5 +80,13 @@ export const editorCommands = {
   runCommand: (command: string, workingDirectory?: string, timeoutMs?: number) =>
     invokeHost("run_command", { command, workingDirectory, timeoutMs }),
   runBuild: (workingDirectory?: string) => invokeHost("run_build", { workingDirectory }),
-  runTests: (workingDirectory?: string) => invokeHost("run_tests", { workingDirectory })
+  runTests: (workingDirectory?: string) => invokeHost("run_tests", { workingDirectory }),
+  listTools: () => invokeHost<Array<{
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+    riskLevel: "safe" | "read" | "write" | "execute" | "external" | "destructive";
+  }>>("tools/list"),
+  callTool: (name: string, args: Record<string, unknown>) =>
+    invokeHost("tools/call", { name, arguments: args })
 };

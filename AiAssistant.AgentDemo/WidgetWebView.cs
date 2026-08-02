@@ -3,6 +3,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Newtonsoft.Json;
 using System;
 using System.Drawing;
+using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -12,9 +13,9 @@ namespace AiAssistant.AgentDemo
 
 public sealed class WidgetWebView : UserControl
 {
-    private readonly WebView2 _webView = new() { Dock = DockStyle.Fill };
+    private readonly WebView2 _webView = new WebView2 { Dock = DockStyle.Fill };
 
-    public IWebViewBridgeHandler? BridgeHandler { get; set; }
+    public IWebViewBridgeHandler BridgeHandler { get; set; }
 
     public WidgetWebView()
     {
@@ -35,7 +36,7 @@ public sealed class WidgetWebView : UserControl
             "AiAssistant",
             "AgentDemo.WebView2");
         var environment = await CoreWebView2Environment.CreateAsync(
-            browserExecutableFolder: null,
+            null,
             userDataFolder,
             options);
 
@@ -89,19 +90,19 @@ public sealed class WidgetWebView : UserControl
     }
 
     private async void OnWebMessageReceived(
-        object? sender,
+        object sender,
         CoreWebView2WebMessageReceivedEventArgs e)
     {
-        BridgeRequest? request = null;
+        BridgeRequest request = null;
 
         try
         {
             request = JsonConvert.DeserializeObject<BridgeRequest>(e.WebMessageAsJson);
 
-            if (request is null || request.Kind != "request" || string.IsNullOrWhiteSpace(request.Id))
+            if (request == null || request.Kind != "request" || string.IsNullOrWhiteSpace(request.Id))
                 return;
 
-            if (BridgeHandler is null)
+            if (BridgeHandler == null)
                 throw new InvalidOperationException("WebView Bridge 尚未配置 BridgeHandler。");
 
             var result = await BridgeHandler.HandleAsync(request);
@@ -109,7 +110,7 @@ public sealed class WidgetWebView : UserControl
         }
         catch (Exception ex)
         {
-            if (request is not null)
+            if (request != null)
                 PostResponse(new BridgeResponse { Id = request.Id, Ok = false, Error = ex.Message });
         }
     }

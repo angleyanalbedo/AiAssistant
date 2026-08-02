@@ -95,9 +95,9 @@ namespace AiAssistant.AgentDemo
             };
         }
 
-        private Task<object?> RunOnUiThreadAsync(Func<Task<object?>> operation)
+        private Task<object> RunOnUiThreadAsync(Func<Task<object>> operation)
         {
-            var completion = new TaskCompletionSource<object?>();
+            var completion = new TaskCompletionSource<object>();
             if (InvokeRequired)
             {
                 BeginInvoke(new Action(async delegate

@@ -11,7 +11,7 @@ namespace AiAssistant.AgentDemo
 /// </summary>
 public interface IWebViewBridgeHandler
 {
-    Task<object?> HandleAsync(BridgeRequest request);
+    Task<object> HandleAsync(BridgeRequest request);
 }
 
 public sealed class BridgeRequest
@@ -41,9 +41,9 @@ public sealed class BridgeResponse
     public bool Ok { get; set; }
 
     [JsonProperty("result")]
-    public object? Result { get; set; }
+    public object Result { get; set; }
 
     [JsonProperty("error")]
-    public string? Error { get; set; }
+    public string Error { get; set; }
 }
 }

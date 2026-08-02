@@ -35,13 +35,13 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
     private readonly AgentConfig _config;
     private readonly IEditorHostAdapter _editor;
     private readonly string _workspaceRoot;
-    private readonly Func<Func<Task<object?>>, Task<object?>>? _uiDispatcher;
+    private readonly Func<Func<Task<object>>, Task<object>> _uiDispatcher;
 
     public AgentBridgeHandler(
         AgentConfig config,
         IEditorHostAdapter editor,
         string workspaceRoot,
-        Func<Func<Task<object?>>, Task<object?>>? uiDispatcher = null)
+        Func<Func<Task<object>>, Task<object>> uiDispatcher = null)
     {
         _config = config;
         _editor = editor;
@@ -49,51 +49,58 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         _uiDispatcher = uiDispatcher;
     }
 
-    public Task<object?> HandleAsync(BridgeRequest request)
+    public Task<object> HandleAsync(BridgeRequest request)
     {
-        if (_uiDispatcher is not null && RequiresUiThread(request.Method))
+        if (_uiDispatcher != null && RequiresUiThread(request.Method))
             return _uiDispatcher(() => HandleCoreAsync(request));
 
         return HandleCoreAsync(request);
     }
 
-    private static bool RequiresUiThread(string method) => method switch
+    private static bool RequiresUiThread(string method)
     {
-        "get_editor_context" or "read_selection" or "read_document" or
-        "insert_at_cursor" or "replace_selection" or "focus_editor" or
-        "get_diagnostics" or "open_file" or "save_document" => true,
-        _ => false
-    };
+        switch (method)
+        {
+            case "get_editor_context":
+            case "read_selection":
+            case "read_document":
+            case "insert_at_cursor":
+            case "replace_selection":
+            case "focus_editor":
+            case "get_diagnostics":
+            case "open_file":
+            case "save_document":
+                return true;
+            default:
+                return false;
+        }
+    }
 
-    private async Task<object?> HandleCoreAsync(BridgeRequest request)
+    private async Task<object> HandleCoreAsync(BridgeRequest request)
     {
         var method = request.Method;
-        return method switch
+        switch (method)
         {
-            "get_config" => new
-            {
-                apiKey = _config.ApiKey,
-                baseUrl = _config.BaseUrl,
-                model = _config.Model
-            },
-            "get_editor_context" => _editor.GetEditorContext(),
-            "read_selection" => _editor.ReadSelection(),
-            "read_document" => _editor.ReadDocument(),
-            "insert_at_cursor" => _editor.InsertAtCursor(GetString(request.Params, "code")),
-            "replace_selection" => _editor.ReplaceSelection(GetString(request.Params, "code")),
-            "focus_editor" => _editor.FocusEditor(),
-            "get_diagnostics" => _editor.GetDiagnostics(),
-            "open_file" => _editor.OpenFile(GetWorkspacePath(GetString(request.Params, "path"))),
-            "save_document" => _editor.SaveDocument(),
-            "read_file" => await ReadFileAsync(request.Params),
-            "write_file" => await WriteFileAsync(request.Params),
-            "search_files" => SearchFiles(request.Params),
-            "list_files" => ListFiles(request.Params),
-            "run_command" => await RunCommandAsync(request.Params),
-            "run_build" => await RunCommandAsync(request.Params, "dotnet build"),
-            "run_tests" => await RunCommandAsync(request.Params, "dotnet test"),
-            _ => throw new InvalidOperationException($"未知 Bridge 方法：{method}")
-        };
+            case "get_config":
+                return new { apiKey = _config.ApiKey, baseUrl = _config.BaseUrl, model = _config.Model };
+            case "get_editor_context": return _editor.GetEditorContext();
+            case "read_selection": return _editor.ReadSelection();
+            case "read_document": return _editor.ReadDocument();
+            case "insert_at_cursor": return _editor.InsertAtCursor(GetString(request.Params, "code"));
+            case "replace_selection": return _editor.ReplaceSelection(GetString(request.Params, "code"));
+            case "focus_editor": return _editor.FocusEditor();
+            case "get_diagnostics": return _editor.GetDiagnostics();
+            case "open_file": return _editor.OpenFile(GetWorkspacePath(GetString(request.Params, "path")));
+            case "save_document": return _editor.SaveDocument();
+            case "read_file": return await ReadFileAsync(request.Params);
+            case "write_file": return await WriteFileAsync(request.Params);
+            case "search_files": return SearchFiles(request.Params);
+            case "list_files": return ListFiles(request.Params);
+            case "run_command": return await RunCommandAsync(request.Params);
+            case "run_build": return await RunCommandAsync(request.Params, "dotnet build");
+            case "run_tests": return await RunCommandAsync(request.Params, "dotnet test");
+            default: throw new InvalidOperationException("未知 Bridge 方法：" + method);
+        }
     }
 
     private async Task<object> ReadFileAsync(JObject parameters)
@@ -110,7 +117,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
     {
         var path = GetWorkspacePath(GetString(parameters, "path"));
         var content = GetString(parameters, "content");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
         await Task.Run(() => File.WriteAllText(path, content));
         return new { path = ToWorkspacePath(path), written = true, length = content.Length };
     }
@@ -152,7 +159,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         return new { query, results };
     }
 
-    private async Task<object> RunCommandAsync(JObject parameters, string? fixedCommand = null)
+    private async Task<object> RunCommandAsync(JObject parameters, string fixedCommand = null)
     {
         var command = fixedCommand ?? GetString(parameters, "command");
         var workingDirectory = GetWorkspacePath(GetOptionalString(parameters, "workingDirectory") ?? ".");
@@ -170,18 +177,20 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
             CreateNoWindow = true
         };
 
-        using var process = new Process { StartInfo = startInfo };
-        process.Start();
-        var outputTask = process.StandardOutput.ReadToEndAsync();
-        var errorTask = process.StandardError.ReadToEndAsync();
-        var exited = await Task.Run(() => process.WaitForExit(timeoutMs));
-        if (!exited)
+        using (var process = new Process { StartInfo = startInfo })
         {
-            try { process.Kill(); } catch { }
-            return new { command, timedOut = true, exitCode = -1, stdout = await outputTask, stderr = await errorTask };
-        }
+            process.Start();
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            var exited = await Task.Run(() => process.WaitForExit(timeoutMs));
+            if (!exited)
+            {
+                try { process.Kill(); } catch { }
+                return new { command, timedOut = true, exitCode = -1, stdout = await outputTask, stderr = await errorTask };
+            }
 
-        return new { command, timedOut = false, exitCode = process.ExitCode, stdout = await outputTask, stderr = await errorTask };
+            return new { command, timedOut = false, exitCode = process.ExitCode, stdout = await outputTask, stderr = await errorTask };
+        }
     }
 
     private bool IsAllowedPath(string path)
@@ -223,7 +232,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
     private static string GetString(JObject element, string property) =>
         element[property]?.Value<string>() ?? throw new ArgumentException($"缺少参数：{property}");
 
-    private static string? GetOptionalString(JObject element, string property) =>
+    private static string GetOptionalString(JObject element, string property) =>
         element[property]?.Value<string>();
 
     private static int? GetOptionalInt(JObject element, string property) =>

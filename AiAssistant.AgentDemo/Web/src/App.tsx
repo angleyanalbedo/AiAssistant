@@ -26,6 +26,8 @@ import {
   MarkdownTextPrimitive,
   type CodeHeaderProps
 } from "@assistant-ui/react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeHighlight from "rehype-highlight";
 import {
   ChevronDown,
   ChevronLeft,
@@ -83,7 +85,16 @@ function MarkdownText() {
     <MarkdownTextPrimitive
       smooth
       defer
-      components={{ CodeHeader }}
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+      components={{
+        CodeHeader,
+        table: ({ node: _node, ...props }) => (
+          <div className="markdown-table-scroll">
+            <table {...props} />
+          </div>
+        )
+      }}
     />
   );
 }

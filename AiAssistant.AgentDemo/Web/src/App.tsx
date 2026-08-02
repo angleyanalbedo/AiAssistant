@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActionBarPrimitive,
   AttachmentPrimitive,
@@ -11,12 +11,17 @@ import {
   CompositeAttachmentAdapter,
   SimpleImageAttachmentAdapter,
   SimpleTextAttachmentAdapter,
+  ThreadListItemPrimitive,
+  ThreadListPrimitive,
   ThreadPrimitive,
   type ToolCallMessagePartComponent,
   useAuiState,
   useLocalRuntime,
+  useRemoteThreadListRuntime,
   WebSpeechDictationAdapter
 } from "@assistant-ui/react";
+import { createLocalStorageAdapter } from "@assistant-ui/core/react";
+import type { ThreadMessage } from "@assistant-ui/core";
 import {
   MarkdownTextPrimitive,
   type CodeHeaderProps
@@ -30,10 +35,13 @@ import {
   CornerDownLeft,
   FileText,
   Mic,
+  History,
   Paperclip,
   Pencil,
+  Plus,
   RefreshCw,
   Square,
+  Trash2,
   X
 } from "lucide-react";
 import { deepSeekAdapter } from "./agent";
@@ -328,22 +336,115 @@ function Thread() {
   );
 }
 
-export default function App() {
-  const runtime = useLocalRuntime(deepSeekAdapter, {
+function ThreadListItem({ close }: { close: () => void }) {
+  return (
+    <ThreadListItemPrimitive.Root className="thread-list-item">
+      <ThreadListItemPrimitive.Trigger className="thread-list-trigger" onClick={close}>
+        <ThreadListItemPrimitive.Title fallback="新会话" />
+      </ThreadListItemPrimitive.Trigger>
+      <ThreadListItemPrimitive.Delete className="thread-list-delete" title="删除会话" aria-label="删除会话">
+        <Trash2 />
+      </ThreadListItemPrimitive.Delete>
+    </ThreadListItemPrimitive.Root>
+  );
+}
+
+function ChatShell() {
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  return (
+    <div className="chat-shell">
+      <header className="chat-header">
+        <button
+          type="button"
+          className="header-button"
+          aria-label="会话记录"
+          title="会话记录"
+          onClick={() => setHistoryOpen((open) => !open)}
+        >
+          <History />
+        </button>
+        <ThreadListPrimitive.New
+          className="header-button"
+          aria-label="新建会话"
+          title="新建会话"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <Plus />
+        </ThreadListPrimitive.New>
+      </header>
+
+      {historyOpen && (
+        <>
+          <button className="history-backdrop" aria-label="关闭会话记录" onClick={() => setHistoryOpen(false)} />
+          <ThreadListPrimitive.Root className="history-panel">
+            <div className="history-heading">
+              <strong>会话记录</strong>
+              <ThreadListPrimitive.New className="new-thread-button" onClick={() => setHistoryOpen(false)}>
+                <Plus /> 新会话
+              </ThreadListPrimitive.New>
+            </div>
+            <div className="history-list">
+              <ThreadListPrimitive.Items>
+                {() => <ThreadListItem close={() => setHistoryOpen(false)} />}
+              </ThreadListPrimitive.Items>
+            </div>
+          </ThreadListPrimitive.Root>
+        </>
+      )}
+
+      <main className="chat-main"><Thread /></main>
+    </div>
+  );
+}
+
+const browserStorage = {
+  getItem: async (key: string) => window.localStorage.getItem(key),
+  setItem: async (key: string, value: string) => window.localStorage.setItem(key, value),
+  removeItem: async (key: string) => window.localStorage.removeItem(key)
+};
+
+const threadListAdapter = createLocalStorageAdapter({
+  storage: browserStorage,
+  prefix: "aiassistant.ide:",
+  titleGenerator: {
+    async generateTitle(messages: readonly ThreadMessage[]) {
+      const firstUserMessage = messages.find((message) => message.role === "user");
+      const text = firstUserMessage?.content
+        .filter((part) => part.type === "text")
+        .map((part) => part.text)
+        .join(" ")
+        .trim();
+      return text ? text.slice(0, 36) : "新会话";
+    }
+  }
+});
+
+function useChatRuntime() {
+  const attachments = useMemo(() => new CompositeAttachmentAdapter([
+    new SimpleImageAttachmentAdapter(),
+    new SimpleTextAttachmentAdapter()
+  ]), []);
+
+  return useLocalRuntime(deepSeekAdapter, {
     adapters: {
-      attachments: new CompositeAttachmentAdapter([
-        new SimpleImageAttachmentAdapter(),
-        new SimpleTextAttachmentAdapter()
-      ]),
+      attachments,
       dictation: WebSpeechDictationAdapter.isSupported()
         ? new WebSpeechDictationAdapter({ language: "zh-CN", interimResults: true })
         : undefined
     }
   });
+}
+
+export default function App() {
+  const runtime = useRemoteThreadListRuntime({
+    runtimeHook: useChatRuntime,
+    adapter: threadListAdapter
+  });
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <Thread />
+      <ChatShell />
     </AssistantRuntimeProvider>
   );
 }

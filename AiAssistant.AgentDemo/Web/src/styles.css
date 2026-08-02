@@ -8,6 +8,20 @@
 
 @media (prefers-color-scheme: light) {
   :root { color: #27272a; background: #ffffff; }
+  .chat-shell { background: #ffffff; }
+  .chat-header { border-bottom-color: #e4e4e7; background: #fafafa; }
+  .chat-header-title { color: #52525b; }
+  .header-button { color: #71717a; }
+  .header-button:hover { color: #18181b; background: #ececef; }
+  .history-backdrop { background: rgba(24,24,27,.15); }
+  .history-panel { border-right-color: #dedee3; background: #fafafa; box-shadow: 12px 0 30px rgba(0,0,0,.1); }
+  .history-heading strong { color: #27272a; }
+  .new-thread-button { color: #52525b; }
+  .new-thread-button:hover { color: #18181b; background: #ececef; }
+  .thread-list-item:hover, .thread-list-item[data-active="true"] { background: #ececef; }
+  .thread-list-trigger { color: #52525b; }
+  .thread-list-item[data-active="true"] .thread-list-trigger { color: #18181b; }
+  .thread-list-delete { color: #a1a1aa; }
   .thread { background: #ffffff; }
   .welcome h1 { color: #18181b; }
   .message-content { color: #27272a; }
@@ -72,7 +86,58 @@ html, body, #root { width: 100%; height: 100%; margin: 0; }
 button, textarea { font: inherit; }
 button { color: inherit; }
 
+.chat-shell { position: relative; height: 100%; overflow: hidden; background: #171717; }
+.chat-header {
+  position: relative;
+  z-index: 12;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  border-bottom: 1px solid #29292d;
+  background: #19191b;
+}
+.chat-header-title { color: #b9b9bf; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.header-button {
+  width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 7px; color: #a1a1a8; background: transparent; cursor: pointer;
+}
+.header-button:hover { color: #f4f4f5; background: #2b2b2f; }
+.header-button svg { width: 16px; height: 16px; }
+.chat-main { height: calc(100% - 42px); }
 .thread { height: 100%; background: #171717; }
+
+.history-backdrop { position: absolute; z-index: 9; inset: 42px 0 0; width: 100%; border: 0; background: rgba(0,0,0,.32); }
+.history-panel {
+  position: absolute; z-index: 10; top: 42px; left: 0; bottom: 0; width: min(300px, 88%);
+  padding: 10px 8px; border-right: 1px solid #303034; background: #1d1d20;
+  box-shadow: 12px 0 30px rgba(0,0,0,.22); animation: history-in .14s ease-out;
+}
+@keyframes history-in { from { opacity: 0; transform: translateX(-8px); } }
+.history-heading { height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 5px 7px 9px; }
+.history-heading strong { color: #d4d4d8; font-size: 12px; font-weight: 600; }
+.new-thread-button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 0;
+  border-radius: 7px; color: #b4b4ba; background: transparent; font-size: 11px; cursor: pointer;
+}
+.new-thread-button:hover { color: #f4f4f5; background: #2d2d31; }
+.new-thread-button svg { width: 14px; height: 14px; }
+.history-list { height: calc(100% - 36px); overflow-y: auto; }
+.thread-list-item { display: flex; align-items: center; min-width: 0; border-radius: 8px; }
+.thread-list-item:hover, .thread-list-item[data-active="true"] { background: #29292d; }
+.thread-list-trigger {
+  min-width: 0; flex: 1; overflow: hidden; padding: 8px 9px; border: 0; background: transparent;
+  color: #b9b9bf; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; cursor: pointer;
+}
+.thread-list-item[data-active="true"] .thread-list-trigger { color: #f4f4f5; }
+.thread-list-delete {
+  width: 28px; height: 28px; display: grid; flex: 0 0 auto; place-items: center; margin-right: 3px;
+  padding: 0; border: 0; border-radius: 6px; color: #77777f; background: transparent; opacity: 0; cursor: pointer;
+}
+.thread-list-item:hover .thread-list-delete { opacity: 1; }
+.thread-list-delete:hover { color: #fb7185; background: rgba(244,63,94,.1); }
+.thread-list-delete svg { width: 13px; height: 13px; }
 .thread-viewport {
   height: 100%;
   overflow-x: hidden;
@@ -443,6 +508,23 @@ button { color: inherit; }
   .composer-wrap { padding-bottom: 10px; }
   .suggestions { gap: 5px; }
   .suggestions button { padding: 5px 9px; font-size: 10px; }
+}
+
+@media (prefers-color-scheme: light) {
+  .chat-shell { background: #ffffff; }
+  .chat-header { border-bottom-color: #e4e4e7; background: #fafafa; }
+  .chat-header-title { color: #52525b; }
+  .header-button { color: #71717a; }
+  .header-button:hover { color: #18181b; background: #ececef; }
+  .history-backdrop { background: rgba(24,24,27,.15); }
+  .history-panel { border-right-color: #dedee3; background: #fafafa; box-shadow: 12px 0 30px rgba(0,0,0,.1); }
+  .history-heading strong { color: #27272a; }
+  .new-thread-button { color: #52525b; }
+  .new-thread-button:hover { color: #18181b; background: #ececef; }
+  .thread-list-item:hover, .thread-list-item[data-active="true"] { background: #ececef; }
+  .thread-list-trigger { color: #52525b; }
+  .thread-list-item[data-active="true"] .thread-list-trigger { color: #18181b; }
+  .thread-list-delete { color: #a1a1aa; }
 }
 
 /* Keep theme overrides last so they win over the dark defaults above. */

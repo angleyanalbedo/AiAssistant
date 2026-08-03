@@ -287,23 +287,30 @@ function SlashCommandMenu() {
   }, []);
 
   const commands = useMemo(() => {
-    const insert = (value: string, acceptsArguments: boolean) => () => {
-      aui.composer.setText(`/${value}${acceptsArguments ? " " : ""}`);
+    const insert = (value: string) => () => {
+      // The trigger action removes the active `/query` after this callback.
+      // Restore the command on the next microtask so the trailing whitespace
+      // closes the popover and the next Enter submits the message normally.
+      queueMicrotask(() => {
+        // A trailing space deliberately ends the slash trigger, including
+        // commands that do not take arguments, so Enter and Tab behave alike.
+        aui.composer.setText(`/${value} `);
+      });
     };
 
     return [
-      { id: "help", label: "/help", description: t("commandHelpDescription"), execute: insert("help", false) },
-      { id: "skills", label: "/skills", description: t("commandSkillsDescription"), execute: insert("skills", false) },
-      { id: "skill", label: "/skill", description: t("commandSkillDescription"), execute: insert("skill", true) },
-      { id: "mcp", label: "/mcp", description: t("commandMcpDescription"), execute: insert("mcp", false) },
-      { id: "run", label: "/run", description: t("commandRunDescription"), execute: insert("run", true) },
-      { id: "build", label: "/build", description: t("commandBuildDescription"), execute: insert("build", true) },
-      { id: "test", label: "/test", description: t("commandTestDescription"), execute: insert("test", true) },
+      { id: "help", label: "/help", description: t("commandHelpDescription"), execute: insert("help") },
+      { id: "skills", label: "/skills", description: t("commandSkillsDescription"), execute: insert("skills") },
+      { id: "skill", label: "/skill", description: t("commandSkillDescription"), execute: insert("skill") },
+      { id: "mcp", label: "/mcp", description: t("commandMcpDescription"), execute: insert("mcp") },
+      { id: "run", label: "/run", description: t("commandRunDescription"), execute: insert("run") },
+      { id: "build", label: "/build", description: t("commandBuildDescription"), execute: insert("build") },
+      { id: "test", label: "/test", description: t("commandTestDescription"), execute: insert("test") },
       ...skills.map((skill) => ({
         id: skill.name,
         label: `/${skill.name}`,
         description: skill.description,
-        execute: insert(skill.name, true)
+        execute: insert(skill.name)
       }))
     ];
   }, [aui, skills]);
@@ -353,6 +360,7 @@ function Composer() {
                 autoFocus
                 placeholder={t("messagePlaceholder")}
                 rows={1}
+                submitMode="enter"
               />
               <ComposerActions />
             </div>

@@ -26,10 +26,11 @@ import { createLocalStorageAdapter } from "@assistant-ui/core/react";
 import type { ThreadMessage } from "@assistant-ui/core";
 import {
   MarkdownTextPrimitive,
-  type CodeHeaderProps
+  type CodeHeaderProps,
+  type SyntaxHighlighterProps
 } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
-import rehypeHighlight from "rehype-highlight";
+import hljs from "highlight.js";
 import {
   ChevronDown,
   ChevronLeft,
@@ -84,15 +85,31 @@ function CodeHeader({ language, code }: CodeHeaderProps) {
   );
 }
 
+function SyntaxHighlighter({ components: { Pre, Code }, language, code }: SyntaxHighlighterProps) {
+  const requestedLanguage = language === "unknown" ? "" : language;
+  const highlighted = requestedLanguage && hljs.getLanguage(requestedLanguage)
+    ? hljs.highlight(code, { language: requestedLanguage, ignoreIllegals: true })
+    : hljs.highlightAuto(code);
+
+  return (
+    <Pre>
+      <Code
+        className={`hljs${highlighted.language ? ` language-${highlighted.language}` : ""}`}
+        dangerouslySetInnerHTML={{ __html: highlighted.value }}
+      />
+    </Pre>
+  );
+}
+
 function MarkdownText() {
   return (
     <MarkdownTextPrimitive
       smooth
       defer
       remarkPlugins={[remarkGfm]}
-      rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
       components={{
         CodeHeader,
+        SyntaxHighlighter,
         table: ({ node: _node, ...props }) => (
           <div className="markdown-table-scroll">
             <table {...props} />

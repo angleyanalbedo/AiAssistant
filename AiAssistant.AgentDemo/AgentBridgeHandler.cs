@@ -11,25 +11,8 @@ namespace AiAssistant.AgentDemo
 {
 
 /// <summary>
-/// IDE-specific operations. Each host IDE implements this small adapter.
-/// </summary>
-public interface IEditorHostAdapter
-{
-    object GetEditorContext();
-    object ReadSelection();
-    object ReadDocument();
-    object InsertAtCursor(string code);
-    object ReplaceSelection(string code);
-    object Edit(string code, int start, int length, string section);
-    object FocusEditor();
-    object GetDiagnostics();
-    object OpenFile(string path);
-    object SaveDocument();
-}
-
-/// <summary>
-/// Shared Bridge handler. It owns generic workspace tools and delegates editor
-/// operations to IEditorHostAdapter, so it never depends on a demo Main form.
+/// Shared Bridge handler. It owns generic workspace tools and accepts all
+/// host-specific capabilities through IToolAdapter registrations.
 /// </summary>
 public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 {
@@ -41,29 +24,11 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
     public AgentBridgeHandler(
         AgentConfig config,
-        IEditorHostAdapter editor,
         string workspaceRoot,
         Func<Func<Task<object>>, Task<object>> uiDispatcher = null,
-        IToolAdapter toolAdapter = null)
-        : this(config, editor, () => workspaceRoot, uiDispatcher, toolAdapter)
+        params IToolAdapter[] toolAdapters)
+        : this(config, () => workspaceRoot, uiDispatcher, toolAdapters)
     {
-    }
-
-    public AgentBridgeHandler(
-        AgentConfig config,
-        IEditorHostAdapter editor,
-        Func<string> workspaceRootProvider,
-        Func<Func<Task<object>>, Task<object>> uiDispatcher = null,
-        IToolAdapter toolAdapter = null)
-    {
-        _config = config;
-        _workspaceRootProvider = workspaceRootProvider ?? throw new ArgumentNullException("workspaceRootProvider");
-        _uiDispatcher = uiDispatcher;
-        _mcpManager = new McpStdioClientManager(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Web", "mcp.json"));
-        Tools = new AgentToolRegistry();
-        RegisterDefaultTools();
-        if (toolAdapter != null)
-            toolAdapter.RegisterTools(Tools);
     }
 
     public AgentBridgeHandler(
@@ -71,8 +36,13 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         Func<string> workspaceRootProvider,
         Func<Func<Task<object>>, Task<object>> uiDispatcher = null,
         params IToolAdapter[] toolAdapters)
-        : this(config, (IEditorHostAdapter)null, workspaceRootProvider, uiDispatcher, null)
     {
+        _config = config;
+        _workspaceRootProvider = workspaceRootProvider ?? throw new ArgumentNullException("workspaceRootProvider");
+        _uiDispatcher = uiDispatcher;
+        _mcpManager = new McpStdioClientManager(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Web", "mcp.json"));
+        Tools = new AgentToolRegistry();
+        RegisterDefaultTools();
         if (toolAdapters == null) return;
         foreach (var adapter in toolAdapters)
             if (adapter != null) adapter.RegisterTools(Tools);

@@ -3,11 +3,12 @@ using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Newtonsoft.Json.Linq;
 using WeifenLuo.WinFormsUI.Docking;
 
 namespace AiAssistant.AgentDemo
 {
-    public sealed class Main : Form, IEditorHostAdapter
+    public sealed class Main : Form, IToolAdapter
     {
         private readonly DockPanel _dockPanel;
         private readonly RichTextBox _editor;
@@ -49,9 +50,9 @@ namespace AiAssistant.AgentDemo
 
             var handler = new AgentBridgeHandler(
                 _config,
-                this,
                 AppDomain.CurrentDomain.BaseDirectory,
-                RunOnUiThreadAsync);
+                RunOnUiThreadAsync,
+                this);
 
             var chat = new ChatDockContent(handler);
             chat.Show(_dockPanel, DockState.DockRight);
@@ -111,6 +112,53 @@ namespace AiAssistant.AgentDemo
 
             return operation();
         }
+
+        public void RegisterTools(AgentToolRegistry registry)
+        {
+            if (registry == null) throw new ArgumentNullException("registry");
+
+            registry.Register("get_editor_context", "获取当前编辑器上下文", EmptySchema(), "read", p => Task.FromResult(GetEditorContext()), true);
+            registry.Register("read_selection", "读取当前编辑器选区", EmptySchema(), "read", p => Task.FromResult(ReadSelection()), true);
+            registry.Register("read_document", "读取当前文档", EmptySchema(), "read", p => Task.FromResult(ReadDocument()), true);
+            registry.Register("insert_at_cursor", "在当前光标处插入代码", CodeSchema(), "write", p => Task.FromResult(InsertAtCursor(GetString(p, "code"))), true);
+            registry.Register("replace_selection", "替换当前选区", CodeSchema(), "write", p => Task.FromResult(ReplaceSelection(GetString(p, "code"))), true);
+            registry.Register("edit", "按文档位置直接编辑", EditSchema(), "write", p => Task.FromResult(Edit(GetString(p, "code"), GetInt(p, "start"), GetInt(p, "length"), GetOptionalString(p, "section"))), true);
+            registry.Register("focus_editor", "聚焦当前编辑器", EmptySchema(), "safe", p => Task.FromResult(FocusEditor()), true);
+            registry.Register("get_diagnostics", "获取编辑器诊断信息", EmptySchema(), "read", p => Task.FromResult(GetDiagnostics()), true);
+            registry.Register("open_file", "打开文件", PathSchema(), "write", p => Task.FromResult(OpenFile(GetString(p, "path"))), true);
+            registry.Register("save_document", "保存当前文档", EmptySchema(), "write", p => Task.FromResult(SaveDocument()), true);
+        }
+
+        private static JObject EmptySchema() => Schema();
+        private static JObject CodeSchema() => Schema(new JProperty("code", StringProperty()), "code");
+        private static JObject PathSchema() => Schema(new JProperty("path", StringProperty()), "path");
+        private static JObject EditSchema() => Schema(
+            new JProperty("code", StringProperty()),
+            new JProperty("start", IntegerProperty()),
+            new JProperty("length", IntegerProperty()),
+            new JProperty("section", StringProperty()),
+            "code", "start", "length");
+        private static JObject StringProperty() => new JObject { ["type"] = "string" };
+        private static JObject IntegerProperty() => new JObject { ["type"] = "integer" };
+        private static JObject Schema(params object[] items)
+        {
+            var properties = new JObject();
+            var required = new JArray();
+            foreach (var item in items)
+            {
+                var property = item as JProperty;
+                if (property != null) properties.Add(property);
+                else required.Add((string)item);
+            }
+            var schema = new JObject { ["type"] = "object", ["properties"] = properties, ["additionalProperties"] = false };
+            if (required.Count > 0) schema["required"] = required;
+            return schema;
+        }
+        private static string GetString(JObject value, string name) =>
+            value[name]?.Value<string>() ?? throw new ArgumentException("缺少参数：" + name);
+        private static string GetOptionalString(JObject value, string name) => value[name]?.Value<string>();
+        private static int GetInt(JObject value, string name) =>
+            value[name]?.Value<int?>() ?? throw new ArgumentException("缺少参数：" + name);
 
         public object GetEditorContext()
         {

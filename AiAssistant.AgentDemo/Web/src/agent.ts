@@ -1,5 +1,8 @@
 import type { ChatModelAdapter } from "@assistant-ui/react";
 import { editorCommands } from "./bridge";
+import { refreshBridgeTools, toolRegistry } from "./toolRegistry";
+import { ensureConfiguredRemoteMcpServersLoaded } from "./remoteMcp";
+import { ensureConfiguredLocalMcpServersLoaded } from "./localMcp";
 
 type ApiMessage = {
   role: string;
@@ -17,82 +20,6 @@ type ToolCall = {
   type: "function";
   function: { name: string; arguments: string };
 };
-
-const genericToolDefinitions = [
-  ["read_file", "读取工作区内文件", { path: { type: "string" } }],
-  ["write_file", "写入工作区内文件", { path: { type: "string" }, content: { type: "string" } }],
-  ["search_files", "在工作区文件中搜索文本", { query: { type: "string" }, path: { type: "string" }, maxResults: { type: "integer" } }],
-  ["list_files", "列出工作区文件", { path: { type: "string" }, recursive: { type: "boolean" } }],
-  ["run_command", "在工作区目录运行命令", { command: { type: "string" }, workingDirectory: { type: "string" }, timeoutMs: { type: "integer" } }],
-  ["run_build", "运行 dotnet build", { workingDirectory: { type: "string" } }],
-  ["run_tests", "运行 dotnet test", { workingDirectory: { type: "string" } }],
-  ["get_diagnostics", "获取当前编辑器诊断信息", {}],
-  ["open_file", "打开工作区内文件到编辑器", { path: { type: "string" } }],
-  ["save_document", "保存当前编辑器文档", {}],
-  ["get_config", "读取当前模型配置", {}],
-  ["focus_editor", "聚焦当前编辑器", {}]
-].map(([name, description, properties]) => ({
-  type: "function",
-  function: {
-    name,
-    description,
-    parameters: { type: "object", properties, additionalProperties: false }
-  }
-}));
-
-const tools = [
-  {
-    type: "function",
-    function: {
-      name: "get_editor_context",
-      description: "获取当前 WinForms 编辑器的文件名、语言、光标和选区信息",
-      parameters: { type: "object", properties: {}, additionalProperties: false }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "read_selection",
-      description: "读取当前编辑器选中的代码；分析或修改选区前应先调用",
-      parameters: { type: "object", properties: {}, additionalProperties: false }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "read_document",
-      description: "读取当前编辑器的完整文档",
-      parameters: { type: "object", properties: {}, additionalProperties: false }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "insert_at_cursor",
-      description: "在 WinForms 编辑器当前光标处插入代码",
-      parameters: {
-        type: "object",
-        properties: { code: { type: "string", description: "要插入的代码" } },
-        required: ["code"],
-        additionalProperties: false
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "replace_selection",
-      description: "替换 WinForms 编辑器当前选中的代码",
-      parameters: {
-        type: "object",
-        properties: { code: { type: "string", description: "替换后的代码" } },
-        required: ["code"],
-        additionalProperties: false
-      }
-    }
-  },
-  ...genericToolDefinitions
-];
 
 function contentOf(message: any): string | ApiContentPart[] {
   const parts = [
@@ -120,56 +47,18 @@ function contentOf(message: any): string | ApiContentPart[] {
 }
 
 async function executeTool(call: ToolCall) {
+  const tool = toolRegistry.get(call.function.name);
+  if (!tool) throw new Error(`工具未注册：${call.function.name}`);
   const args = JSON.parse(call.function.arguments || "{}");
-
-  switch (call.function.name) {
-    case "get_config":
-      return editorCommands.getConfig();
-    case "focus_editor":
-      return editorCommands.focusEditor();
-    case "get_diagnostics":
-      return editorCommands.getDiagnostics();
-    case "open_file":
-      return editorCommands.openFile(args.path);
-    case "save_document":
-      return editorCommands.saveDocument();
-    case "read_file":
-      return editorCommands.readFile(args.path);
-    case "write_file":
-      return editorCommands.writeFile(args.path, args.content);
-    case "search_files":
-      return editorCommands.searchFiles(args.query, args.path, args.maxResults);
-    case "list_files":
-      return editorCommands.listFiles(args.path, args.recursive);
-    case "run_command":
-      return editorCommands.runCommand(args.command, args.workingDirectory, args.timeoutMs);
-    case "run_build":
-      return editorCommands.runBuild(args.workingDirectory);
-    case "run_tests":
-      return editorCommands.runTests(args.workingDirectory);
-    case "get_editor_context":
-      return editorCommands.getContext();
-    case "read_selection":
-      return editorCommands.readSelection();
-    case "read_document":
-      return editorCommands.readDocument();
-    case "insert_at_cursor":
-      return editorCommands.insertAtCursor(args.code);
-    case "replace_selection":
-      return editorCommands.replaceSelection(args.code);
-    default:
-      throw new Error(`未知工具：${call.function.name}`);
-  }
+  return tool.execute(args);
 }
 
 function requiresApproval(toolName: string) {
   if (window.localStorage.getItem("aiassistant.ide:full-access") === "true")
     return false;
 
-  return [
-    "insert_at_cursor", "replace_selection", "write_file", "run_command",
-    "run_build", "run_tests", "open_file", "save_document"
-  ].includes(toolName);
+  const risk = toolRegistry.get(toolName)?.riskLevel ?? "write";
+  return !["safe", "read"].includes(risk);
 }
 
 function toToolPart(call: ToolCall) {
@@ -191,6 +80,7 @@ async function* streamCompletion(
   signal: AbortSignal
 ): AsyncGenerator<string, { text: string; toolCalls: ToolCall[] }, void> {
   const config = await editorCommands.getConfig();
+  await refreshBridgeTools();
   if (!config.apiKey) throw new Error("请在 AiAssistant.AgentDemo/config.json 中填写 DeepSeek ApiKey。");
 
   const response = await fetch(
@@ -205,7 +95,7 @@ async function* streamCompletion(
       body: JSON.stringify({
         model: config.model,
         messages: apiMessages,
-        tools,
+        tools: toolRegistry.toModelTools(),
         tool_choice: "auto",
         stream: true
       })
@@ -271,6 +161,10 @@ async function* streamCompletion(
 
 export const deepSeekAdapter: ChatModelAdapter = {
   async *run({ messages, abortSignal, unstable_getMessage }) {
+    await ensureConfiguredRemoteMcpServersLoaded();
+    await ensureConfiguredLocalMcpServersLoaded();
+    await refreshBridgeTools();
+
     const apiMessages: ApiMessage[] = [
       {
         role: "system",

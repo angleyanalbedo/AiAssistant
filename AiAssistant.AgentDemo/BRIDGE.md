@@ -306,6 +306,8 @@ JavaScript Bridge 会根据 `id` 将响应还原成对应 Promise。
 - `run_build(workingDirectory?)`
 - `run_tests(workingDirectory?)`
 
+MCP 工具不需要逐个加入 `AgentBridgeHandler`。本地 stdio MCP 只通过通用的 `mcp/list_tools`、`mcp/call_tool` Bridge 方法转发；远程 HTTP MCP 由前端直接连接。完整接入方法见 [MCP.md](MCP.md)。
+
 ### 编辑器适配器工具
 
 以下工具由 `IEditorHostAdapter` 实现：
@@ -342,12 +344,7 @@ JavaScript Bridge 会根据 `id` 将响应还原成对应 Promise。
 - `run_build`
 - `run_tests`
 
-新增方法只需要同时修改：
-
-1. 前端工具定义。
-2. IDE 的 `IWebViewBridgeHandler` 实现。
-
-WebView 宿主和消息协议不需要变化。
+新增 IDE 工具时只需注册到 `AgentToolRegistry`，前端会通过 `tools/list` 自动发现，不再修改前端固定工具定义。第三方通用能力优先通过 MCP 接入，参见 [MCP.md](MCP.md)。
 
 ## 安全边界
 

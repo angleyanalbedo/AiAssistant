@@ -40,9 +40,26 @@ html[data-theme="light"] {
   .message-content blockquote { border-left-color: #d4d4d8; color: #71717a; }
   .message-content th,
   .message-content td { border-color: #e4e4e7; }
+  .message-content th { color: #18181b; background: #f4f4f5; }
+  .message-content td { background: #ffffff; }
 
   .code-shell { border-color: #e4e4e7; background: #fafafa; }
   .code-toolbar { border-bottom-color: #e4e4e7; background: #f4f4f5; color: #71717a; }
+  .message-content .hljs { color: #24292f; background: #fafafa; }
+  .message-content .hljs-comment,
+  .message-content .hljs-quote { color: #6e7781; }
+  .message-content .hljs-keyword,
+  .message-content .hljs-selector-tag,
+  .message-content .hljs-type { color: #cf222e; }
+  .message-content .hljs-string,
+  .message-content .hljs-attr { color: #0a3069; }
+  .message-content .hljs-title,
+  .message-content .hljs-title.function_,
+  .message-content .hljs-section { color: #8250df; }
+  .message-content .hljs-number,
+  .message-content .hljs-literal { color: #0550ae; }
+  .message-content .hljs-built_in,
+  .message-content .hljs-meta { color: #953800; }
 
   .composer-wrap {
     background: linear-gradient(to bottom, transparent 0, #ffffff 24px, #ffffff 100%);
@@ -332,8 +349,11 @@ button { color: inherit; }
   border-left: 2px solid #52525b;
   color: #a1a1aa;
 }
-.message-content table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
-.message-content th, .message-content td { padding: 6px 9px; border: 1px solid #3f3f46; text-align: left; }
+.markdown-table-scroll { width: 100%; overflow-x: auto; margin: 12px 0; }
+.message-content table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 12px; }
+.message-content th, .message-content td { padding: 7px 10px; border: 1px solid #3f3f46; text-align: left; vertical-align: top; }
+.message-content th { background: #242428; color: #f1f1f2; font-weight: 600; white-space: nowrap; }
+.message-content td { background: #19191b; }
 
 .code-shell {
   overflow: hidden;
@@ -560,6 +580,8 @@ html[data-theme="light"] {
   .message-content :not(pre) > code { color: #9a3412; background: #f4f4f5; }
   .message-content blockquote { border-left-color: #d4d4d8; color: #71717a; }
   .message-content th, .message-content td { border-color: #e4e4e7; }
+  .message-content th { color: #18181b; background: #f4f4f5; }
+  .message-content td { background: #ffffff; }
   .code-shell { border-color: #e4e4e7; background: #fafafa; }
   .code-toolbar { border-bottom-color: #e4e4e7; background: #f4f4f5; color: #71717a; }
   .composer-wrap { background: linear-gradient(to bottom, transparent 0, #ffffff 24px, #ffffff 100%); }

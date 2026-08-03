@@ -50,3 +50,7 @@ dotnet build AiAssistant.AgentDemo\AiAssistant.AgentDemo.csproj
 - `focus_editor`
 
 读取操作由 Agent 自动执行；插入和替换操作会先显示用户确认。
+
+## MCP
+
+项目已经提供 Bridge、本地 MCP 和远程 MCP 共用的前端工具注册表。具体的本地 stdio 与远程 HTTP 接入步骤见 [MCP.md](MCP.md)。

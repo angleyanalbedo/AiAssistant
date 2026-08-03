@@ -43,6 +43,10 @@ class RuntimeToolRegistry {
     return this.tools.get(modelName);
   }
 
+  list() {
+    return [...this.tools.values()];
+  }
+
   toModelTools() {
     return [...this.tools.values()].map((tool) => ({
       type: "function",

@@ -1,0 +1,9 @@
+{
+  "skills": [
+    {
+      "name": "code-review",
+      "description": "审查当前代码，识别正确性、安全性和可维护性问题",
+      "file": "code-review/SKILL.md"
+    }
+  ]
+}

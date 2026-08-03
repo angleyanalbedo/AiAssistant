@@ -3,6 +3,8 @@ import { editorCommands } from "./bridge";
 import { refreshBridgeTools, toolRegistry } from "./toolRegistry";
 import { ensureConfiguredRemoteMcpServersLoaded } from "./remoteMcp";
 import { ensureConfiguredLocalMcpServersLoaded } from "./localMcp";
+import { t } from "./i18n";
+import { listSkills, loadSkill, type LoadedSkill } from "./skills";
 
 type ApiMessage = {
   role: string;
@@ -44,6 +46,44 @@ function contentOf(message: any): string | ApiContentPart[] {
     return result.map((part) => part.type === "text" ? part.text : "").join("\n");
 
   return result;
+}
+
+function textOf(content: string | ApiContentPart[]): string {
+  return typeof content === "string"
+    ? content
+    : content
+        .filter((part): part is Extract<ApiContentPart, { type: "text" }> => part.type === "text")
+        .map((part) => part.text)
+        .join("\n");
+}
+
+function withCommandTask(content: string | ApiContentPart[], task: string): string | ApiContentPart[] {
+  if (typeof content === "string") return task;
+  return [
+    { type: "text", text: task },
+    ...content.filter((part) => part.type === "image_url")
+  ];
+}
+
+function parseCommand(message: string): { name: string; args: string } | undefined {
+  const match = message.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
+  if (!match) return undefined;
+  return { name: match[1].toLowerCase(), args: (match[2] ?? "").trim() };
+}
+
+function createToolCall(name: string, args: Record<string, unknown>): ToolCall {
+  return {
+    id: crypto.randomUUID(),
+    type: "function",
+    function: { name, arguments: JSON.stringify(args) }
+  };
+}
+
+function formatSkills(skills: Awaited<ReturnType<typeof listSkills>>): string {
+  if (skills.length === 0) return t("noSkills");
+  return `${t("skillsTitle")}:\n\n${skills
+    .map((skill) => `- \`/${skill.name}\` — ${skill.description}`)
+    .join("\n")}`;
 }
 
 async function executeTool(call: ToolCall) {
@@ -165,6 +205,16 @@ export const deepSeekAdapter: ChatModelAdapter = {
     await ensureConfiguredLocalMcpServersLoaded();
     await refreshBridgeTools();
 
+    let latestUserIndex = -1;
+    for (let index = messages.length - 1; index >= 0; index--) {
+      if (messages[index].role === "user") {
+        latestUserIndex = index;
+        break;
+      }
+    }
+
+    const latestUserContent = latestUserIndex >= 0 ? contentOf(messages[latestUserIndex]) : "";
+    const command = parseCommand(textOf(latestUserContent));
     const apiMessages: ApiMessage[] = [
       {
         role: "system",
@@ -181,6 +231,93 @@ export const deepSeekAdapter: ChatModelAdapter = {
     const decidedCalls = (activeMessage?.content ?? []).filter(
       (part: any) => part.type === "tool-call" && part.approval?.approved !== undefined
     );
+
+    if (command && decidedCalls.length === 0) {
+      let skill: LoadedSkill | undefined;
+      let skillTask = "";
+
+      if (command.name === "help") {
+        yield { content: [{ type: "text", text: t("commandHelp") }] };
+        return;
+      }
+
+      if (command.name === "skills") {
+        yield { content: [{ type: "text", text: formatSkills(await listSkills()) }] };
+        return;
+      }
+
+      if (command.name === "mcp") {
+        const mcpTools = toolRegistry.list().filter((tool) => tool.source !== "bridge");
+        const text = mcpTools.length === 0
+          ? t("noMcpTools")
+          : `${t("mcpToolsTitle")}:\n\n${mcpTools
+              .map((tool) => `- \`${tool.modelName}\` — ${tool.description}`)
+              .join("\n")}`;
+        yield { content: [{ type: "text", text }] };
+        return;
+      }
+
+      if (command.name === "run") {
+        if (!command.args) {
+          yield { content: [{ type: "text", text: t("runUsage") }] };
+          return;
+        }
+        const call = createToolCall("ide__run_command", { command: command.args });
+        yield {
+          content: [toToolPart(call)],
+          status: { type: "requires-action", reason: "tool-calls" }
+        };
+        return;
+      }
+
+      if (command.name === "build" || command.name === "test") {
+        const call = createToolCall(
+          command.name === "build" ? "ide__run_build" : "ide__run_tests",
+          command.args ? { workingDirectory: command.args } : {}
+        );
+        yield {
+          content: [toToolPart(call)],
+          status: { type: "requires-action", reason: "tool-calls" }
+        };
+        return;
+      }
+
+      if (command.name === "skill") {
+        const separator = command.args.search(/\s/);
+        const skillName = separator < 0 ? command.args : command.args.slice(0, separator);
+        skillTask = separator < 0 ? "" : command.args.slice(separator).trim();
+        if (!skillName || !skillTask) {
+          yield { content: [{ type: "text", text: t("skillUsage") }] };
+          return;
+        }
+        skill = await loadSkill(skillName);
+        if (!skill) {
+          yield { content: [{ type: "text", text: t("skillNotFound", { name: skillName }) }] };
+          return;
+        }
+      } else {
+        skill = await loadSkill(command.name);
+        skillTask = command.args;
+      }
+
+      if (!skill) {
+        yield { content: [{ type: "text", text: t("skillNotFound", { name: command.name }) }] };
+        return;
+      }
+      if (!skillTask) {
+        yield { content: [{ type: "text", text: t("skillUsage") }] };
+        return;
+      }
+
+      apiMessages[latestUserIndex + 1].content = withCommandTask(latestUserContent, skillTask);
+      apiMessages.splice(1, 0, {
+        role: "system",
+        content: t("skillSystemPrompt", {
+          name: skill.name,
+          instructions: skill.instructions
+        })
+      });
+    }
 
     if (decidedCalls.length > 0) {
       apiMessages.push({

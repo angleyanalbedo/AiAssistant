@@ -51,5 +51,15 @@
   "auditModeTitle": "Audit mode: dangerous tools require approval",
   "switchToLight": "Switch to light theme",
   "switchToDark": "Switch to dark theme",
-  "newConversationAction": "Start new conversation"
+  "newConversationAction": "Start new conversation",
+  "commandHelp": "Available commands:\n- `/help`: show command help\n- `/skills`: list available skills\n- `/skill <name> <task>`: use a skill\n- `/<skill-name> <task>`: skill shorthand\n- `/run <command>`: run a workspace command after approval\n- `/build [directory]`: build the project after approval\n- `/test [directory]`: run tests after approval\n- `/mcp`: show MCP servers and tools",
+  "skillsTitle": "Available skills",
+  "noSkills": "No skills are configured. Edit `Web/skills/index.json` to add one.",
+  "skillNotFound": "Skill not found: {name}",
+  "skillUsage": "Usage: `/skill <name> <task>`",
+  "runUsage": "Usage: `/run <command>`",
+  "unknownCommand": "Unknown command: {name}\n\nEnter `/help` to see available commands.",
+  "skillSystemPrompt": "You must follow the `{name}` skill for this turn. These are its complete instructions:\n\n{instructions}",
+  "mcpToolsTitle": "Connected MCP tools",
+  "noMcpTools": "No MCP tools are currently connected. Check the `Web/mcp.json` configuration."
 }

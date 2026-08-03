@@ -51,5 +51,15 @@
   "auditModeTitle": "审计模式：危险工具执行前需批准",
   "switchToLight": "切换到亮色主题",
   "switchToDark": "切换到暗色主题",
-  "newConversationAction": "新建会话"
+  "newConversationAction": "新建会话",
+  "commandHelp": "可用命令：\n- `/help`：显示命令帮助\n- `/skills`：列出可用 Skill\n- `/skill <名称> <任务>`：使用指定 Skill\n- `/<Skill名称> <任务>`：使用 Skill 的快捷写法\n- `/run <命令>`：在审批后运行工作区命令\n- `/build [目录]`：在审批后构建项目\n- `/test [目录]`：在审批后运行测试\n- `/mcp`：查看 MCP 服务器和工具",
+  "skillsTitle": "可用 Skill",
+  "noSkills": "尚未配置 Skill。请编辑 `Web/skills/index.json`。",
+  "skillNotFound": "找不到 Skill：{name}",
+  "skillUsage": "用法：`/skill <名称> <任务>`",
+  "runUsage": "用法：`/run <命令>`",
+  "unknownCommand": "未知命令：{name}\n\n输入 `/help` 查看可用命令。",
+  "skillSystemPrompt": "本轮必须遵循 Skill `{name}`。以下是完整 Skill 指令：\n\n{instructions}",
+  "mcpToolsTitle": "已连接的 MCP 工具",
+  "noMcpTools": "当前没有已连接的 MCP 工具，请检查 `Web/mcp.json` 配置。"
 }

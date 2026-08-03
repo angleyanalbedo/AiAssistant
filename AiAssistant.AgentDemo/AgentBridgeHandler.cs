@@ -43,7 +43,8 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         AgentConfig config,
         IEditorHostAdapter editor,
         string workspaceRoot,
-        Func<Func<Task<object>>, Task<object>> uiDispatcher = null)
+        Func<Func<Task<object>>, Task<object>> uiDispatcher = null,
+        IToolAdapter toolAdapter = null)
     {
         _config = config;
         _editor = editor;
@@ -52,6 +53,8 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         _mcpManager = new McpStdioClientManager(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Web", "mcp.json"));
         Tools = new AgentToolRegistry();
         RegisterDefaultTools();
+        if (toolAdapter != null)
+            toolAdapter.RegisterTools(Tools);
     }
 
     public Task<object> HandleAsync(BridgeRequest request)

@@ -36,6 +36,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
     private readonly IEditorHostAdapter _editor;
     private readonly string _workspaceRoot;
     private readonly Func<Func<Task<object>>, Task<object>> _uiDispatcher;
+    private readonly McpStdioClientManager _mcpManager;
     public AgentToolRegistry Tools { get; private set; }
 
     public AgentBridgeHandler(
@@ -48,6 +49,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         _editor = editor;
         _workspaceRoot = Path.GetFullPath(workspaceRoot);
         _uiDispatcher = uiDispatcher;
+        _mcpManager = new McpStdioClientManager(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Web", "mcp.json"));
         Tools = new AgentToolRegistry();
         RegisterDefaultTools();
     }
@@ -63,6 +65,15 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
             return new { apiKey = _config.ApiKey, baseUrl = _config.BaseUrl, model = _config.Model };
         if (request.Method == "tools/list")
             return Tools.GetDefinitions();
+        if (request.Method == "mcp/list_servers")
+            return _mcpManager.GetEnabledServerIds();
+        if (request.Method == "mcp/list_tools")
+            return await _mcpManager.ListToolsAsync(GetString(request.Params, "serverId"));
+        if (request.Method == "mcp/call_tool")
+            return await _mcpManager.CallToolAsync(
+                GetString(request.Params, "serverId"),
+                GetString(request.Params, "name"),
+                request.Params["arguments"] as JObject ?? new JObject());
 
         var toolName = request.Method;
         var arguments = request.Params;

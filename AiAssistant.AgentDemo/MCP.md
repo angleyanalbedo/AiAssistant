@@ -1,6 +1,6 @@
 # MCP 接入指南
 
-本文说明如何在当前 WinForms + WebView2 架构中增加 MCP Server。项目已经完成统一工具注册与路由，但尚未内置具体的 MCP Transport；接入者需要选择本地 stdio 或远程 Streamable HTTP 客户端。
+本文说明如何在当前 WinForms + WebView2 架构中增加 MCP Server。项目已经内置本地 stdio 和远程 Streamable HTTP 两种 Transport，增加服务器通常只需修改 `Web/mcp.json`。
 
 ## 当前架构
 
@@ -70,9 +70,9 @@ DeepSeek tool_calls
 
 不要把密码或访问令牌提交到仓库。敏感值应从环境变量或 IDE 的安全配置读取。
 
-### 2. C# 提供通用 MCP Manager
+### 2. C# 通用 MCP Manager
 
-C# 层建议实现：
+C# 层已经通过 `McpStdioClientManager.cs` 实现以下职责：
 
 ```csharp
 public interface IMcpClientManager
@@ -89,7 +89,7 @@ public interface IMcpClientManager
 
 它负责 MCP 的 `initialize`、`tools/list`、`tools/call` 和进程生命周期，不为 `read_file`、`github_search` 等具体工具编写 C# 方法。
 
-在 `AgentBridgeHandler.HandleCoreAsync` 增加通用 Bridge 路由：
+`AgentBridgeHandler.HandleCoreAsync` 已提供通用 Bridge 路由：
 
 ```csharp
 if (request.Method == "mcp/list_tools")
@@ -109,9 +109,9 @@ if (request.Method == "mcp/call_tool")
 
 建议同时实现 `mcp/connect`、`mcp/disconnect` 和 `mcp/list_servers`，不要在本机监听 HTTP 端口。
 
-### 3. 前端增加 Bridge 方法
+### 3. 前端 Bridge 方法
 
-在 `Web/src/bridge.ts` 增加：
+`Web/src/bridge.ts` 已提供：
 
 ```ts
 export const localMcpCommands = {
@@ -135,9 +135,9 @@ export const localMcpCommands = {
 };
 ```
 
-### 4. 发现并注册全部工具
+### 4. 自动发现并注册全部工具
 
-MCP 连接成功后调用一次 `tools/list`，不需要逐个硬编码：
+`Web/src/localMcp.ts` 会自动读取 C# 返回的 stdio Server，连接成功后调用 `tools/list`，不需要逐个硬编码。
 
 ```ts
 import { localMcpCommands } from "./bridge";
@@ -167,7 +167,7 @@ export async function loadLocalMcpServer(serverId: string) {
 
 ### 1. 建立客户端连接
 
-具体 MCP SDK 可以替换，只要包装出以下最小接口：
+项目使用官方 `@modelcontextprotocol/sdk`，实现位于 `Web/src/remoteMcp.ts`。其客户端具备以下最小接口：
 
 ```ts
 export type RemoteMcpClient = {
@@ -282,8 +282,8 @@ export function unregisterRemoteMcpServer(serverId: string) {
 | `ide__*` 工具注册和执行 | 已完成 |
 | 本地 MCP 注册入口 | 已完成 |
 | 远程 MCP 注册入口 | 已完成 |
-| C# stdio MCP Client | 尚未实现 |
-| 前端 Streamable HTTP MCP Client | 尚未实现 |
+| C# stdio MCP Client | 已完成 |
+| 前端 Streamable HTTP MCP Client | 已完成 |
 | MCP 配置界面 | 尚未实现 |
 
-只有完成对应 Transport 后，MCP Server 才能真实连接；当前的注册入口本身不会启动 MCP Server。
+本地 Server 在第一次发送消息前按需启动，远程 Server 同时在第一次发送消息前连接。修改配置后需要重新加载 WebView 或重启插件窗口。

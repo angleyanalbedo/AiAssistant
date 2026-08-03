@@ -32,6 +32,8 @@ function mockResult(method: string) {
     return { text: "return price * count;", start: 0, length: 21 };
   }
   if (method === "tools/list") return [];
+  if (method === "mcp/list_servers") return [];
+  if (method === "mcp/list_tools") return { tools: [] };
   return { mock: true };
 }
 
@@ -89,4 +91,18 @@ export const editorCommands = {
   }>>("tools/list"),
   callTool: (name: string, args: Record<string, unknown>) =>
     invokeHost("tools/call", { name, arguments: args })
+};
+
+export const localMcpCommands = {
+  listServers: () => invokeHost<string[]>("mcp/list_servers"),
+  listTools: (serverId: string) => invokeHost<{
+    tools: Array<{
+      name: string;
+      description?: string;
+      inputSchema: Record<string, unknown>;
+      riskLevel?: "safe" | "read" | "write" | "execute" | "external" | "destructive";
+    }>;
+  }>("mcp/list_tools", { serverId }),
+  callTool: (serverId: string, name: string, args: Record<string, unknown>) =>
+    invokeHost("mcp/call_tool", { serverId, name, arguments: args })
 };

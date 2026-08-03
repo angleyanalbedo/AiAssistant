@@ -1,6 +1,8 @@
 import type { ChatModelAdapter } from "@assistant-ui/react";
 import { editorCommands } from "./bridge";
 import { refreshBridgeTools, toolRegistry } from "./toolRegistry";
+import { ensureConfiguredRemoteMcpServersLoaded } from "./remoteMcp";
+import { ensureConfiguredLocalMcpServersLoaded } from "./localMcp";
 
 type ApiMessage = {
   role: string;
@@ -159,6 +161,8 @@ async function* streamCompletion(
 
 export const deepSeekAdapter: ChatModelAdapter = {
   async *run({ messages, abortSignal, unstable_getMessage }) {
+    await ensureConfiguredRemoteMcpServersLoaded();
+    await ensureConfiguredLocalMcpServersLoaded();
     await refreshBridgeTools();
 
     const apiMessages: ApiMessage[] = [

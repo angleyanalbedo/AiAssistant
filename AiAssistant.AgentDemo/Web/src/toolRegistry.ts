@@ -108,3 +108,11 @@ export function registerRemoteMcpTools(
     });
   }
 }
+
+export function unregisterLocalMcpServer(serverId: string) {
+  toolRegistry.removeSource("local-mcp", serverId);
+}
+
+export function unregisterRemoteMcpServer(serverId: string) {
+  toolRegistry.removeSource("remote-mcp", serverId);
+}

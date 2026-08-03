@@ -50,6 +50,7 @@ import {
 } from "lucide-react";
 import { deepSeekAdapter } from "./agent";
 import { editorCommands } from "./bridge";
+import { locale, speechLanguage, t } from "./i18n";
 
 function CodeHeader({ language, code }: CodeHeaderProps) {
   const [copied, setCopied] = useState(false);
@@ -69,10 +70,10 @@ function CodeHeader({ language, code }: CodeHeaderProps) {
 
   return (
     <div className="code-toolbar">
-      <span>{language || "代码"}</span>
+      <span>{language || t("code")}</span>
       <div>
-        <button onClick={copyCode}>{copied ? <Check /> : <Copy />} {copied ? "已复制" : "复制"}</button>
-        <button onClick={insertCode}><CornerDownLeft /> {inserted ? "已插入" : "插入光标处"}</button>
+        <button onClick={copyCode}>{copied ? <Check /> : <Copy />} {copied ? t("copied") : t("copy")}</button>
+        <button onClick={insertCode}><CornerDownLeft /> {inserted ? t("inserted") : t("insertAtCursor")}</button>
       </div>
     </div>
   );
@@ -96,16 +97,16 @@ const ToolApprovalCard: ToolCallMessagePartComponent<Record<string, unknown>, un
   result
 }) => {
   const titles: Record<string, string> = {
-    insert_at_cursor: "在光标处插入代码",
-    replace_selection: "替换当前选区",
-    write_file: "写入文件",
-    run_command: "运行命令",
-    run_build: "运行项目构建",
-    run_tests: "运行项目测试",
-    open_file: "打开文件",
-    save_document: "保存当前文档"
+    insert_at_cursor: t("toolInsertAtCursor"),
+    replace_selection: t("toolReplaceSelection"),
+    write_file: t("toolWriteFile"),
+    run_command: t("toolRunCommand"),
+    run_build: t("toolRunBuild"),
+    run_tests: t("toolRunTests"),
+    open_file: t("toolOpenFile"),
+    save_document: t("toolSaveDocument")
   };
-  const title = titles[toolName] ?? `执行工具：${toolName}`;
+  const title = titles[toolName] ?? t("executeTool", { name: toolName });
   const code = typeof args.code === "string" ? args.code : "";
   const detail = code || JSON.stringify(args, null, 2);
 
@@ -113,8 +114,8 @@ const ToolApprovalCard: ToolCallMessagePartComponent<Record<string, unknown>, un
     <section className="tool-approval-card">
       <div className="tool-approval-heading">
         <span>{title}</span>
-        {approval?.approved === true && <small>已允许</small>}
-        {approval?.approved === false && <small className="denied">已拒绝</small>}
+        {approval?.approved === true && <small>{t("approved")}</small>}
+        {approval?.approved === false && <small className="denied">{t("denied")}</small>}
       </div>
       {detail && detail !== "{}" && <pre><code>{detail}</code></pre>}
       {approval?.approved === undefined && (
@@ -122,20 +123,20 @@ const ToolApprovalCard: ToolCallMessagePartComponent<Record<string, unknown>, un
           <button
             type="button"
             className="deny-tool"
-            onClick={() => respondToApproval({ approved: false, reason: "用户拒绝执行编辑操作" })}
+            onClick={() => respondToApproval({ approved: false, reason: t("approvalDeniedReason") })}
           >
-            拒绝
+            {t("deny")}
           </button>
           <button
             type="button"
             className="allow-tool"
             onClick={() => respondToApproval({ approved: true })}
           >
-            允许
+            {t("allow")}
           </button>
         </div>
       )}
-      {result !== undefined && <div className="tool-result">操作已完成</div>}
+      {result !== undefined && <div className="tool-result">{t("operationComplete")}</div>}
     </section>
   );
 };
@@ -163,8 +164,8 @@ function AssistantMessage() {
         </div>
         <BranchPicker />
         <ActionBarPrimitive.Root hideWhenRunning className="message-actions">
-          <ActionBarPrimitive.Copy><Copy />复制</ActionBarPrimitive.Copy>
-          <ActionBarPrimitive.Reload><RefreshCw />重新生成</ActionBarPrimitive.Reload>
+          <ActionBarPrimitive.Copy><Copy />{t("copy")}</ActionBarPrimitive.Copy>
+          <ActionBarPrimitive.Reload><RefreshCw />{t("regenerate")}</ActionBarPrimitive.Reload>
         </ActionBarPrimitive.Root>
       </div>
     </MessagePrimitive.Root>
@@ -181,7 +182,7 @@ function UserMessage() {
         </div>
         <div className="user-message-footer">
           <ActionBarPrimitive.Root hideWhenRunning className="message-actions user-actions">
-            <ActionBarPrimitive.Edit><Pencil />编辑</ActionBarPrimitive.Edit>
+            <ActionBarPrimitive.Edit><Pencil />{t("edit")}</ActionBarPrimitive.Edit>
           </ActionBarPrimitive.Root>
           <BranchPicker />
         </div>
@@ -196,7 +197,7 @@ function AttachmentTile({ removable = false }: { removable?: boolean }) {
       <div className="attachment-icon"><FileText /></div>
       <span className="attachment-name"><AttachmentPrimitive.Name /></span>
       {removable && (
-        <AttachmentPrimitive.Remove className="attachment-remove" title="移除附件">
+        <AttachmentPrimitive.Remove className="attachment-remove" title={t("removeAttachment")}>
           <X />
         </AttachmentPrimitive.Remove>
       )}
@@ -223,27 +224,27 @@ function UserMessageAttachments() {
 function ComposerActions() {
   return (
     <div className="composer-actions">
-      <ComposerPrimitive.AddAttachment className="composer-icon-button" title="添加附件" aria-label="添加附件">
+      <ComposerPrimitive.AddAttachment className="composer-icon-button" title={t("addAttachment")} aria-label={t("addAttachment")}>
         <Paperclip />
       </ComposerPrimitive.AddAttachment>
       <AuiIf condition={(state) => state.thread.capabilities.dictation}>
         <AuiIf condition={(state) => state.composer.dictation == null}>
-          <ComposerPrimitive.Dictate className="composer-icon-button" title="语音输入" aria-label="开始语音输入">
+          <ComposerPrimitive.Dictate className="composer-icon-button" title={t("voiceInput")} aria-label={t("startVoiceInput")}>
             <Mic />
           </ComposerPrimitive.Dictate>
         </AuiIf>
         <AuiIf condition={(state) => state.composer.dictation != null}>
-          <ComposerPrimitive.StopDictation className="composer-icon-button recording" title="停止语音输入" aria-label="停止语音输入">
+          <ComposerPrimitive.StopDictation className="composer-icon-button recording" title={t("stopVoiceInput")} aria-label={t("stopVoiceInput")}>
             <Square />
           </ComposerPrimitive.StopDictation>
         </AuiIf>
       </AuiIf>
       <span className="composer-spacer" />
       <AuiIf condition={(state) => !state.thread.isRunning}>
-        <ComposerPrimitive.Send className="send-button" title="发送"><CornerDownLeft /></ComposerPrimitive.Send>
+        <ComposerPrimitive.Send className="send-button" title={t("send")}><CornerDownLeft /></ComposerPrimitive.Send>
       </AuiIf>
       <AuiIf condition={(state) => state.thread.isRunning}>
-        <ComposerPrimitive.Cancel className="cancel-button" title="停止生成"><Square /></ComposerPrimitive.Cancel>
+        <ComposerPrimitive.Cancel className="cancel-button" title={t("stopGenerating")}><Square /></ComposerPrimitive.Cancel>
       </AuiIf>
     </div>
   );
@@ -257,7 +258,7 @@ function Composer() {
           <ComposerAttachments />
           <ComposerPrimitive.Input
             autoFocus
-            placeholder="发送消息…"
+            placeholder={t("messagePlaceholder")}
             rows={1}
           />
           <ComposerActions />
@@ -273,8 +274,8 @@ function EditComposer() {
       <ComposerPrimitive.Root className="edit-composer">
         <ComposerPrimitive.Input autoFocus />
         <div className="edit-actions">
-          <ComposerPrimitive.Cancel>取消</ComposerPrimitive.Cancel>
-          <ComposerPrimitive.Send>更新</ComposerPrimitive.Send>
+          <ComposerPrimitive.Cancel>{t("cancel")}</ComposerPrimitive.Cancel>
+          <ComposerPrimitive.Send>{t("update")}</ComposerPrimitive.Send>
         </div>
       </ComposerPrimitive.Root>
     </MessagePrimitive.Root>
@@ -284,9 +285,9 @@ function EditComposer() {
 function BranchPicker() {
   return (
     <BranchPickerPrimitive.Root hideWhenSingleBranch className="branch-picker">
-      <BranchPickerPrimitive.Previous title="上一分支"><ChevronLeft /></BranchPickerPrimitive.Previous>
+      <BranchPickerPrimitive.Previous title={t("previousBranch")}><ChevronLeft /></BranchPickerPrimitive.Previous>
       <span><BranchPickerPrimitive.Number /> / <BranchPickerPrimitive.Count /></span>
-      <BranchPickerPrimitive.Next title="下一分支"><ChevronRight /></BranchPickerPrimitive.Next>
+      <BranchPickerPrimitive.Next title={t("nextBranch")}><ChevronRight /></BranchPickerPrimitive.Next>
     </BranchPickerPrimitive.Root>
   );
 }
@@ -300,7 +301,7 @@ function ThreadMessage() {
 
 function ScrollToBottom() {
   return (
-    <ThreadPrimitive.ScrollToBottom className="scroll-bottom" title="滚动到底部">
+    <ThreadPrimitive.ScrollToBottom className="scroll-bottom" title={t("scrollToBottom")}>
       <ChevronDown />
     </ThreadPrimitive.ScrollToBottom>
   );
@@ -317,7 +318,7 @@ function Thread() {
         <div className="thread-content">
           <ThreadPrimitive.Empty>
             <section className="welcome">
-              <h1>今天我能帮你做什么？</h1>
+              <h1>{t("welcome")}</h1>
             </section>
           </ThreadPrimitive.Empty>
           <div className="message-list">
@@ -328,9 +329,9 @@ function Thread() {
             <Composer />
             <ThreadPrimitive.Empty>
               <div className="suggestions">
-                <ThreadPrimitive.Suggestion prompt="读取当前选中的代码并解释它">解释选中的代码</ThreadPrimitive.Suggestion>
-                <ThreadPrimitive.Suggestion prompt="读取当前选区，重构代码并替换选区">重构当前选区</ThreadPrimitive.Suggestion>
-                <ThreadPrimitive.Suggestion prompt="读取整个文档，找出潜在问题并给出改进代码">检查当前文件</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt={t("explainSelectionPrompt")}>{t("explainSelection")}</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt={t("refactorSelectionPrompt")}>{t("refactorSelection")}</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt={t("inspectFilePrompt")}>{t("inspectFile")}</ThreadPrimitive.Suggestion>
               </div>
             </ThreadPrimitive.Empty>
           </ThreadPrimitive.ViewportFooter>
@@ -344,9 +345,9 @@ function ThreadListItem({ close }: { close: () => void }) {
   return (
     <ThreadListItemPrimitive.Root className="thread-list-item">
       <ThreadListItemPrimitive.Trigger className="thread-list-trigger" onClick={close}>
-        <ThreadListItemPrimitive.Title fallback="新会话" />
+        <ThreadListItemPrimitive.Title fallback={t("newConversation")} />
       </ThreadListItemPrimitive.Trigger>
-      <ThreadListItemPrimitive.Delete className="thread-list-delete" title="删除会话" aria-label="删除会话">
+      <ThreadListItemPrimitive.Delete className="thread-list-delete" title={t("deleteConversation")} aria-label={t("deleteConversation")}>
         <Trash2 />
       </ThreadListItemPrimitive.Delete>
     </ThreadListItemPrimitive.Root>
@@ -361,6 +362,10 @@ function ChatShell() {
   const [theme, setTheme] = useState<"dark" | "light">(() =>
     window.localStorage.getItem("aiassistant.ide:theme") === "light" ? "light" : "dark"
   );
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -378,8 +383,8 @@ function ChatShell() {
         <button
           type="button"
           className="header-button"
-          aria-label="会话记录"
-          title="会话记录"
+          aria-label={t("conversationHistory")}
+          title={t("conversationHistory")}
           onClick={() => setHistoryOpen((open) => !open)}
         >
           <History />
@@ -389,8 +394,8 @@ function ChatShell() {
             type="button"
             className={`header-button access-button${fullAccess ? " full-access" : ""}`}
             aria-pressed={fullAccess}
-            aria-label={fullAccess ? "关闭完全模式，恢复工具审批" : "打开完全模式，危险工具不再审批"}
-            title={fullAccess ? "完全模式：危险工具直接执行" : "审计模式：危险工具执行前需批准"}
+            aria-label={fullAccess ? t("disableFullAccess") : t("enableFullAccess")}
+            title={fullAccess ? t("fullAccessTitle") : t("auditModeTitle")}
             onClick={() => setFullAccess((enabled) => !enabled)}
           >
             {fullAccess ? <ShieldOff /> : <ShieldCheck />}
@@ -398,16 +403,16 @@ function ChatShell() {
           <button
             type="button"
             className="header-button"
-            aria-label={theme === "dark" ? "切换到亮色主题" : "切换到暗色主题"}
-            title={theme === "dark" ? "切换到亮色主题" : "切换到暗色主题"}
+            aria-label={theme === "dark" ? t("switchToLight") : t("switchToDark")}
+            title={theme === "dark" ? t("switchToLight") : t("switchToDark")}
             onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}
           >
             {theme === "dark" ? <Sun /> : <Moon />}
           </button>
           <ThreadListPrimitive.New
             className="header-button"
-            aria-label="新建会话"
-            title="新建会话"
+            aria-label={t("newConversationAction")}
+            title={t("newConversationAction")}
             onClick={() => setHistoryOpen(false)}
           >
             <Plus />
@@ -417,12 +422,12 @@ function ChatShell() {
 
       {historyOpen && (
         <>
-          <button className="history-backdrop" aria-label="关闭会话记录" onClick={() => setHistoryOpen(false)} />
+          <button className="history-backdrop" aria-label={t("closeConversationHistory")} onClick={() => setHistoryOpen(false)} />
           <ThreadListPrimitive.Root className="history-panel">
             <div className="history-heading">
-              <strong>会话记录</strong>
+              <strong>{t("conversationHistory")}</strong>
               <ThreadListPrimitive.New className="new-thread-button" onClick={() => setHistoryOpen(false)}>
-                <Plus /> 新会话
+                <Plus /> {t("newConversation")}
               </ThreadListPrimitive.New>
             </div>
             <div className="history-list">
@@ -456,7 +461,7 @@ const threadListAdapter = createLocalStorageAdapter({
         .map((part) => part.text)
         .join(" ")
         .trim();
-      return text ? text.slice(0, 36) : "新会话";
+      return text ? text.slice(0, 36) : t("newConversation");
     }
   }
 });
@@ -471,7 +476,7 @@ function useChatRuntime() {
     adapters: {
       attachments,
       dictation: WebSpeechDictationAdapter.isSupported()
-        ? new WebSpeechDictationAdapter({ language: "zh-CN", interimResults: true })
+        ? new WebSpeechDictationAdapter({ language: speechLanguage, interimResults: true })
         : undefined
     }
   });

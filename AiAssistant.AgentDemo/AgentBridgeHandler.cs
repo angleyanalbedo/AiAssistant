@@ -20,6 +20,7 @@ public interface IEditorHostAdapter
     object ReadDocument();
     object InsertAtCursor(string code);
     object ReplaceSelection(string code);
+    object Edit(string code, int start, int length, string section);
     object FocusEditor();
     object GetDiagnostics();
     object OpenFile(string path);
@@ -33,8 +34,7 @@ public interface IEditorHostAdapter
 public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 {
     private readonly AgentConfig _config;
-    private readonly IEditorHostAdapter _editor;
-    private readonly string _workspaceRoot;
+    private readonly Func<string> _workspaceRootProvider;
     private readonly Func<Func<Task<object>>, Task<object>> _uiDispatcher;
     private readonly McpStdioClientManager _mcpManager;
     public AgentToolRegistry Tools { get; private set; }
@@ -45,16 +45,37 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
         string workspaceRoot,
         Func<Func<Task<object>>, Task<object>> uiDispatcher = null,
         IToolAdapter toolAdapter = null)
+        : this(config, editor, () => workspaceRoot, uiDispatcher, toolAdapter)
+    {
+    }
+
+    public AgentBridgeHandler(
+        AgentConfig config,
+        IEditorHostAdapter editor,
+        Func<string> workspaceRootProvider,
+        Func<Func<Task<object>>, Task<object>> uiDispatcher = null,
+        IToolAdapter toolAdapter = null)
     {
         _config = config;
-        _editor = editor;
-        _workspaceRoot = Path.GetFullPath(workspaceRoot);
+        _workspaceRootProvider = workspaceRootProvider ?? throw new ArgumentNullException("workspaceRootProvider");
         _uiDispatcher = uiDispatcher;
         _mcpManager = new McpStdioClientManager(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Web", "mcp.json"));
         Tools = new AgentToolRegistry();
         RegisterDefaultTools();
         if (toolAdapter != null)
             toolAdapter.RegisterTools(Tools);
+    }
+
+    public AgentBridgeHandler(
+        AgentConfig config,
+        Func<string> workspaceRootProvider,
+        Func<Func<Task<object>>, Task<object>> uiDispatcher = null,
+        params IToolAdapter[] toolAdapters)
+        : this(config, (IEditorHostAdapter)null, workspaceRootProvider, uiDispatcher, null)
+    {
+        if (toolAdapters == null) return;
+        foreach (var adapter in toolAdapters)
+            if (adapter != null) adapter.RegisterTools(Tools);
     }
 
     public Task<object> HandleAsync(BridgeRequest request)
@@ -103,22 +124,21 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
     private void RegisterDefaultTools()
     {
-        Register("get_editor_context", "获取当前编辑器的文件名、语言、光标和选区信息", EmptySchema(), "read", p => FromValue(_editor.GetEditorContext()), true);
-        Register("read_selection", "读取当前编辑器选中的代码", EmptySchema(), "read", p => FromValue(_editor.ReadSelection()), true);
-        Register("read_document", "读取当前编辑器的完整文档", EmptySchema(), "read", p => FromValue(_editor.ReadDocument()), true);
-        Register("insert_at_cursor", "在编辑器当前光标处插入代码", Schema(new JProperty("code", StringProperty()), "code"), "write", p => FromValue(_editor.InsertAtCursor(GetString(p, "code"))), true);
-        Register("replace_selection", "替换编辑器当前选中的代码", Schema(new JProperty("code", StringProperty()), "code"), "write", p => FromValue(_editor.ReplaceSelection(GetString(p, "code"))), true);
-        Register("focus_editor", "聚焦当前编辑器", EmptySchema(), "safe", p => FromValue(_editor.FocusEditor()), true);
-        Register("get_diagnostics", "获取当前编辑器诊断信息", EmptySchema(), "read", p => FromValue(_editor.GetDiagnostics()), true);
-        Register("open_file", "打开工作区内文件到编辑器", Schema(new JProperty("path", StringProperty()), "path"), "write", p => FromValue(_editor.OpenFile(GetWorkspacePath(GetString(p, "path")))), true);
-        Register("save_document", "保存当前编辑器文档", EmptySchema(), "write", p => FromValue(_editor.SaveDocument()), true);
-        Register("read_file", "读取工作区内文件", Schema(new JProperty("path", StringProperty()), "path"), "read", ReadFileAsync);
-        Register("write_file", "写入工作区内文件", Schema(new JProperty("path", StringProperty()), new JProperty("content", StringProperty()), "path", "content"), "write", WriteFileAsync);
-        Register("search_files", "在工作区文件中搜索文本", Schema(new JProperty("query", StringProperty()), new JProperty("path", StringProperty()), new JProperty("maxResults", IntegerProperty()), "query"), "read", p => FromValue(SearchFiles(p)));
-        Register("list_files", "列出工作区文件", Schema(new JProperty("path", StringProperty()), new JProperty("recursive", BooleanProperty())), "read", p => FromValue(ListFiles(p)));
+        // IDE-specific tools are registered by IToolAdapter implementations.
+        // The generic bridge exposes the current workspace context and command.
+        Register("get_workspace_context", "获取当前工作区目录", EmptySchema(), "read", p => FromValue(GetWorkspaceContext()));
         Register("run_command", "在工作区目录运行命令", Schema(new JProperty("command", StringProperty()), new JProperty("workingDirectory", StringProperty()), new JProperty("timeoutMs", IntegerProperty()), "command"), "execute", p => RunCommandAsync(p));
-        Register("run_build", "运行 dotnet build", Schema(new JProperty("workingDirectory", StringProperty())), "execute", p => RunCommandAsync(p, "dotnet build"));
-        Register("run_tests", "运行 dotnet test", Schema(new JProperty("workingDirectory", StringProperty())), "execute", p => RunCommandAsync(p, "dotnet test"));
+    }
+
+    private object GetWorkspaceContext()
+    {
+        var root = GetWorkspaceRoot();
+        return new
+        {
+            workspace = root,
+            exists = Directory.Exists(root),
+            name = new DirectoryInfo(root).Name
+        };
     }
 
     private void Register(string name, string description, JObject schema, string risk, Func<JObject, Task<object>> execute, bool ui = false)
@@ -131,6 +151,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
     private static JObject StringProperty() { return new JObject { ["type"] = "string" }; }
     private static JObject IntegerProperty() { return new JObject { ["type"] = "integer" }; }
     private static JObject BooleanProperty() { return new JObject { ["type"] = "boolean" }; }
+    private static JObject SectionProperty() { return new JObject { ["type"] = "string", ["enum"] = new JArray("variables", "code") }; }
     private static JObject Schema(params object[] items)
     {
         var properties = new JObject();
@@ -238,7 +259,7 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
     private bool IsAllowedPath(string path)
     {
-        var relative = GetRelativePath(_workspaceRoot, path);
+        var relative = GetRelativePath(GetWorkspaceRoot(), path);
         return !relative.StartsWith("..", StringComparison.Ordinal) &&
             !relative.Split(Path.DirectorySeparatorChar).Any(part =>
                 part.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
@@ -249,13 +270,22 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
     private string GetWorkspacePath(string path)
     {
-        var fullPath = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(_workspaceRoot, path));
-        if (!IsAllowedPath(fullPath) && !string.Equals(fullPath, _workspaceRoot, StringComparison.OrdinalIgnoreCase))
+        var workspaceRoot = GetWorkspaceRoot();
+        var fullPath = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(workspaceRoot, path));
+        if (!IsAllowedPath(fullPath) && !string.Equals(fullPath, workspaceRoot, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("路径必须位于配置的工作区目录内。");
         return fullPath;
     }
 
-    private string ToWorkspacePath(string path) => GetRelativePath(_workspaceRoot, path);
+    private string ToWorkspacePath(string path) => GetRelativePath(GetWorkspaceRoot(), path);
+
+    private string GetWorkspaceRoot()
+    {
+        var value = _workspaceRootProvider();
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException("当前没有打开的工程工作区。");
+        return Path.GetFullPath(value);
+    }
 
     private static bool IsWindows() => Environment.OSVersion.Platform == PlatformID.Win32NT;
 
@@ -274,6 +304,9 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
 
     private static string GetString(JObject element, string property) =>
         element[property]?.Value<string>() ?? throw new ArgumentException($"缺少参数：{property}");
+
+    private static int GetInt(JObject element, string property) =>
+        element[property]?.Value<int?>() ?? throw new ArgumentException($"缺少参数：{property}");
 
     private static string GetOptionalString(JObject element, string property) =>
         element[property]?.Value<string>();

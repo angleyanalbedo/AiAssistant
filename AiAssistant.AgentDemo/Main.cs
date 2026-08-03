@@ -156,6 +156,21 @@ namespace AiAssistant.AgentDemo
             return new { replaced = true, position, oldLength = oldLength, newLength = code.Length };
         }
 
+        public object Edit(string code, int start, int length, string section)
+        {
+            if (code == null) throw new ArgumentNullException("code");
+            if (start < 0 || length < 0 || start > _editor.TextLength - length)
+                throw new ArgumentOutOfRangeException("start");
+
+            _editor.Select(start, length);
+            _editor.SelectedText = code;
+            _editor.SelectionStart = start + code.Length;
+            _editor.SelectionLength = 0;
+            _editor.Focus();
+            SetStatus("已按文档范围编辑");
+            return new { edited = true, start, oldLength = length, newLength = code.Length, section };
+        }
+
         public object FocusEditor()
         {
             _editor.Focus();

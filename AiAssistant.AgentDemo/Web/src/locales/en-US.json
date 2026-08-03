@@ -61,5 +61,15 @@
   "unknownCommand": "Unknown command: {name}\n\nEnter `/help` to see available commands.",
   "skillSystemPrompt": "You must follow the `{name}` skill for this turn. These are its complete instructions:\n\n{instructions}",
   "mcpToolsTitle": "Connected MCP tools",
-  "noMcpTools": "No MCP tools are currently connected. Check the `Web/mcp.json` configuration."
+  "noMcpTools": "No MCP tools are currently connected. Check the `Web/mcp.json` configuration.",
+  "commandMenuLabel": "Commands and skills",
+  "commandsLoading": "Loading skills…",
+  "noCommandSuggestions": "No matching commands or skills",
+  "commandHelpDescription": "Show usage for all built-in commands",
+  "commandSkillsDescription": "List skills available in public/skills",
+  "commandSkillDescription": "Invoke a skill by name",
+  "commandMcpDescription": "Show currently connected MCP tools",
+  "commandRunDescription": "Run a workspace command after approval",
+  "commandBuildDescription": "Build the project after approval",
+  "commandTestDescription": "Run project tests after approval"
 }

@@ -16,8 +16,10 @@ import {
   ThreadPrimitive,
   type ToolCallMessagePartComponent,
   useAuiState,
+  useAui,
   useLocalRuntime,
   useRemoteThreadListRuntime,
+  unstable_useSlashCommandAdapter,
   WebSpeechDictationAdapter
 } from "@assistant-ui/react";
 import { createLocalStorageAdapter } from "@assistant-ui/core/react";
@@ -53,6 +55,7 @@ import {
 import { agentAdapter } from "./agent";
 import { editorCommands } from "./bridge";
 import { locale, speechLanguage, t } from "./i18n";
+import { listSkills, type SkillSummary } from "./skills";
 
 function CodeHeader({ language, code }: CodeHeaderProps) {
   const [copied, setCopied] = useState(false);
@@ -261,21 +264,102 @@ function ComposerActions() {
   );
 }
 
+const reservedCommands = new Set(["help", "skills", "skill", "mcp", "run", "build", "test"]);
+
+function SlashCommandMenu() {
+  const aui = useAui();
+  const [skills, setSkills] = useState<SkillSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    listSkills()
+      .then((items) => {
+        if (active) setSkills(items.filter((skill) => !reservedCommands.has(skill.name.toLowerCase())));
+      })
+      .catch(() => {
+        if (active) setSkills([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const commands = useMemo(() => {
+    const insert = (value: string, acceptsArguments: boolean) => () => {
+      aui.composer.setText(`/${value}${acceptsArguments ? " " : ""}`);
+    };
+
+    return [
+      { id: "help", label: "/help", description: t("commandHelpDescription"), execute: insert("help", false) },
+      { id: "skills", label: "/skills", description: t("commandSkillsDescription"), execute: insert("skills", false) },
+      { id: "skill", label: "/skill", description: t("commandSkillDescription"), execute: insert("skill", true) },
+      { id: "mcp", label: "/mcp", description: t("commandMcpDescription"), execute: insert("mcp", false) },
+      { id: "run", label: "/run", description: t("commandRunDescription"), execute: insert("run", true) },
+      { id: "build", label: "/build", description: t("commandBuildDescription"), execute: insert("build", true) },
+      { id: "test", label: "/test", description: t("commandTestDescription"), execute: insert("test", true) },
+      ...skills.map((skill) => ({
+        id: skill.name,
+        label: `/${skill.name}`,
+        description: skill.description,
+        execute: insert(skill.name, true)
+      }))
+    ];
+  }, [aui, skills]);
+
+  const slash = unstable_useSlashCommandAdapter({ commands, removeOnExecute: true });
+
+  return (
+    <ComposerPrimitive.Unstable_TriggerPopover
+      char="/"
+      adapter={slash.adapter}
+      isLoading={loading}
+      aria-label={t("commandMenuLabel")}
+      className="slash-command-popover"
+    >
+      <ComposerPrimitive.Unstable_TriggerPopover.Action {...slash.action} />
+      <ComposerPrimitive.Unstable_TriggerPopoverItems className="slash-command-list">
+        {(items) => items.length > 0 ? items.map((item, index) => (
+          <ComposerPrimitive.Unstable_TriggerPopoverItem
+            key={item.id}
+            item={item}
+            index={index}
+            className="slash-command-item"
+          >
+            <span className="slash-command-name">{item.label}</span>
+            {item.description && <span className="slash-command-description">{item.description}</span>}
+          </ComposerPrimitive.Unstable_TriggerPopoverItem>
+        )) : (
+          <div className="slash-command-empty">
+            {loading ? t("commandsLoading") : t("noCommandSuggestions")}
+          </div>
+        )}
+      </ComposerPrimitive.Unstable_TriggerPopoverItems>
+    </ComposerPrimitive.Unstable_TriggerPopover>
+  );
+}
+
 function Composer() {
   return (
-    <ComposerPrimitive.Root className="composer">
-      <ComposerPrimitive.AttachmentDropzone asChild>
-        <div className="composer-dropzone">
-          <ComposerAttachments />
-          <ComposerPrimitive.Input
-            autoFocus
-            placeholder={t("messagePlaceholder")}
-            rows={1}
-          />
-          <ComposerActions />
-        </div>
-      </ComposerPrimitive.AttachmentDropzone>
-    </ComposerPrimitive.Root>
+    <ComposerPrimitive.Unstable_TriggerPopoverRoot>
+      <div className="composer-command-root">
+        <SlashCommandMenu />
+        <ComposerPrimitive.Root className="composer">
+          <ComposerPrimitive.AttachmentDropzone asChild>
+            <div className="composer-dropzone">
+              <ComposerAttachments />
+              <ComposerPrimitive.Input
+                autoFocus
+                placeholder={t("messagePlaceholder")}
+                rows={1}
+              />
+              <ComposerActions />
+            </div>
+          </ComposerPrimitive.AttachmentDropzone>
+        </ComposerPrimitive.Root>
+      </div>
+    </ComposerPrimitive.Unstable_TriggerPopoverRoot>
   );
 }
 

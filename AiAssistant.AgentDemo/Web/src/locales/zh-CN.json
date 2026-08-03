@@ -61,5 +61,15 @@
   "unknownCommand": "未知命令：{name}\n\n输入 `/help` 查看可用命令。",
   "skillSystemPrompt": "本轮必须遵循 Skill `{name}`。以下是完整 Skill 指令：\n\n{instructions}",
   "mcpToolsTitle": "已连接的 MCP 工具",
-  "noMcpTools": "当前没有已连接的 MCP 工具，请检查 `Web/mcp.json` 配置。"
+  "noMcpTools": "当前没有已连接的 MCP 工具，请检查 `Web/mcp.json` 配置。",
+  "commandMenuLabel": "命令与 Skill",
+  "commandsLoading": "正在加载 Skill…",
+  "noCommandSuggestions": "没有匹配的命令或 Skill",
+  "commandHelpDescription": "显示所有内建命令的用法",
+  "commandSkillsDescription": "列出 public/skills 中的可用 Skill",
+  "commandSkillDescription": "按名称调用一个 Skill",
+  "commandMcpDescription": "查看当前已连接的 MCP 工具",
+  "commandRunDescription": "审批后运行工作区命令",
+  "commandBuildDescription": "审批后构建项目",
+  "commandTestDescription": "审批后运行项目测试"
 }

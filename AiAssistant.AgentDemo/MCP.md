@@ -15,7 +15,7 @@ remote_github__search_repositories  远程 HTTP MCP 工具
 前缀只保证模型工具名称唯一。执行时不会解析前缀，而是查询 `Web/src/toolRegistry.ts` 保存的 `source`、`serverId`、`originalName` 和执行函数。
 
 ```text
-DeepSeek tool_calls
+模型 Provider 的工具调用
         ↓
 前端 Tool Registry
         ↓ 审批策略
@@ -221,7 +221,7 @@ export async function loadRemoteMcpServer(
 }
 ```
 
-OAuth Token 不应放进 DeepSeek messages、工具参数或工具结果；只用于 MCP HTTP 请求头。
+OAuth Token 不应放进模型 messages、工具参数或工具结果；只用于 MCP HTTP 请求头。
 
 ## 三、加载时机
 

@@ -47,14 +47,11 @@ class RuntimeToolRegistry {
     return [...this.tools.values()];
   }
 
-  toModelTools() {
+  toProviderTools() {
     return [...this.tools.values()].map((tool) => ({
-      type: "function",
-      function: {
-        name: tool.modelName,
-        description: tool.description,
-        parameters: tool.parameters
-      }
+      name: tool.modelName,
+      description: tool.description,
+      parameters: tool.parameters
     }));
   }
 }

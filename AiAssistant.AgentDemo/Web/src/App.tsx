@@ -50,7 +50,7 @@ import {
   Trash2,
   X
 } from "lucide-react";
-import { deepSeekAdapter } from "./agent";
+import { agentAdapter } from "./agent";
 import { editorCommands } from "./bridge";
 import { locale, speechLanguage, t } from "./i18n";
 
@@ -483,7 +483,7 @@ function useChatRuntime() {
     new SimpleTextAttachmentAdapter()
   ]), []);
 
-  return useLocalRuntime(deepSeekAdapter, {
+  return useLocalRuntime(agentAdapter, {
     adapters: {
       attachments,
       dictation: WebSpeechDictationAdapter.isSupported()

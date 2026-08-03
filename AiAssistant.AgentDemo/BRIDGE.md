@@ -4,14 +4,14 @@
 
 - assistant-ui 界面
 - Markdown 与代码高亮
-- DeepSeek API 请求
+- 模型 Provider API 请求
 - SSE 流式解析
 - 对话状态
 - Agent Loop
 - Tool 定义和调度
 - 普通 UI Command
 
-宿主 IDE 只负责提供本地能力，不需要理解 assistant-ui 或 DeepSeek 协议。
+宿主 IDE 只负责提供本地能力，不需要理解 assistant-ui 或具体模型协议。
 
 Handler 与测试窗体分离：`AgentBridgeHandler.cs` 提供通用工具，`IEditorHostAdapter` 只保留不同 IDE 的编辑器差异。`Main.cs` 只是 Demo，接入其他 IDE 不需要复制它。
 

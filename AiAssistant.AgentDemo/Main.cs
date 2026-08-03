@@ -66,6 +66,7 @@ namespace AiAssistant.AgentDemo
 
             File.WriteAllText(_configPath,
                 "{\r\n" +
+                "  \"Provider\": \"openai-compatible\",\r\n" +
                 "  \"ApiKey\": \"\",\r\n" +
                 "  \"BaseUrl\": \"https://api.deepseek.com\",\r\n" +
                 "  \"Model\": \"deepseek-v4-flash\"\r\n" +

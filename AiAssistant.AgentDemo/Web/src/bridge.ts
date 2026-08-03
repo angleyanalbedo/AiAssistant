@@ -23,7 +23,12 @@ window.chrome?.webview?.addEventListener("message", (event) => {
 
 function mockResult(method: string) {
   if (method === "get_config") {
-    return { apiKey: "", baseUrl: "https://api.deepseek.com", model: "deepseek-v4-flash" };
+    return {
+      provider: "openai-compatible",
+      apiKey: "",
+      baseUrl: "https://api.deepseek.com",
+      model: "deepseek-v4-flash"
+    };
   }
   if (method === "get_editor_context") {
     return { language: "csharp", fileName: "Program.cs", cursor: 0, selectionLength: 0 };
@@ -63,7 +68,12 @@ export function invokeHost<T>(method: string, params: unknown = {}): Promise<T> 
 }
 
 export const editorCommands = {
-  getConfig: () => invokeHost<{ apiKey: string; baseUrl: string; model: string }>("get_config"),
+  getConfig: () => invokeHost<{
+    provider: string;
+    apiKey: string;
+    baseUrl: string;
+    model: string;
+  }>("get_config"),
   getContext: () => invokeHost("get_editor_context"),
   readSelection: () => invokeHost<{ text: string }>("read_selection"),
   readDocument: () => invokeHost<{ text: string }>("read_document"),

@@ -62,7 +62,13 @@ public sealed class AgentBridgeHandler : IWebViewBridgeHandler
     private async Task<object> HandleCoreAsync(BridgeRequest request)
     {
         if (request.Method == "get_config")
-            return new { apiKey = _config.ApiKey, baseUrl = _config.BaseUrl, model = _config.Model };
+            return new
+            {
+                provider = _config.Provider,
+                apiKey = _config.ApiKey,
+                baseUrl = _config.BaseUrl,
+                model = _config.Model
+            };
         if (request.Method == "tools/list")
             return Tools.GetDefinitions();
         if (request.Method == "mcp/list_servers")

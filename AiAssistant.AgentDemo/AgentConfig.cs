@@ -7,6 +7,7 @@ namespace AiAssistant.AgentDemo
 
 public sealed class AgentConfig
 {
+    public string Provider { get; set; } = "openai-compatible";
     public string ApiKey { get; set; } = "";
     public string BaseUrl { get; set; } = "https://api.deepseek.com";
     public string Model { get; set; } = "deepseek-v4-flash";

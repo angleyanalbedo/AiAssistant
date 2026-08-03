@@ -5,25 +5,16 @@ import { ensureConfiguredRemoteMcpServersLoaded } from "./remoteMcp";
 import { ensureConfiguredLocalMcpServersLoaded } from "./localMcp";
 import { t } from "./i18n";
 import { listSkills, loadSkill, type LoadedSkill } from "./skills";
+import {
+  getModelProvider,
+  type ModelCompletion,
+  type ModelContent,
+  type ModelContentPart,
+  type ModelMessage,
+  type ModelToolCall
+} from "./providers";
 
-type ApiMessage = {
-  role: string;
-  content: string | ApiContentPart[] | null;
-  tool_calls?: ToolCall[];
-  tool_call_id?: string;
-};
-
-type ApiContentPart =
-  | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
-
-type ToolCall = {
-  id: string;
-  type: "function";
-  function: { name: string; arguments: string };
-};
-
-function contentOf(message: any): string | ApiContentPart[] {
+function contentOf(message: any): Exclude<ModelContent, null> {
   const parts = [
     ...(Array.isArray(message.content) ? message.content : []),
     ...(Array.isArray(message.attachments)
@@ -34,12 +25,12 @@ function contentOf(message: any): string | ApiContentPart[] {
   if (parts.length === 0)
     return typeof message.content === "string" ? message.content : "";
 
-  const result: ApiContentPart[] = [];
+  const result: ModelContentPart[] = [];
   for (const part of parts) {
     if (part.type === "text" && part.text)
       result.push({ type: "text", text: part.text });
     else if (part.type === "image" && part.image)
-      result.push({ type: "image_url", image_url: { url: part.image } });
+      result.push({ type: "image", data: part.image });
   }
 
   if (result.every((part) => part.type === "text"))
@@ -48,20 +39,23 @@ function contentOf(message: any): string | ApiContentPart[] {
   return result;
 }
 
-function textOf(content: string | ApiContentPart[]): string {
+function textOf(content: Exclude<ModelContent, null>): string {
   return typeof content === "string"
     ? content
     : content
-        .filter((part): part is Extract<ApiContentPart, { type: "text" }> => part.type === "text")
+        .filter((part): part is Extract<ModelContentPart, { type: "text" }> => part.type === "text")
         .map((part) => part.text)
         .join("\n");
 }
 
-function withCommandTask(content: string | ApiContentPart[], task: string): string | ApiContentPart[] {
+function withCommandTask(
+  content: Exclude<ModelContent, null>,
+  task: string
+): Exclude<ModelContent, null> {
   if (typeof content === "string") return task;
   return [
     { type: "text", text: task },
-    ...content.filter((part) => part.type === "image_url")
+    ...content.filter((part) => part.type === "image")
   ];
 }
 
@@ -71,11 +65,11 @@ function parseCommand(message: string): { name: string; args: string } | undefin
   return { name: match[1].toLowerCase(), args: (match[2] ?? "").trim() };
 }
 
-function createToolCall(name: string, args: Record<string, unknown>): ToolCall {
+function createToolCall(name: string, args: Record<string, unknown>): ModelToolCall {
   return {
     id: crypto.randomUUID(),
-    type: "function",
-    function: { name, arguments: JSON.stringify(args) }
+    name,
+    arguments: args
   };
 }
 
@@ -86,11 +80,10 @@ function formatSkills(skills: Awaited<ReturnType<typeof listSkills>>): string {
     .join("\n")}`;
 }
 
-async function executeTool(call: ToolCall) {
-  const tool = toolRegistry.get(call.function.name);
-  if (!tool) throw new Error(`工具未注册：${call.function.name}`);
-  const args = JSON.parse(call.function.arguments || "{}");
-  return tool.execute(args);
+async function executeTool(call: ModelToolCall) {
+  const tool = toolRegistry.get(call.name);
+  if (!tool) throw new Error(`工具未注册：${call.name}`);
+  return tool.execute(call.arguments);
 }
 
 function requiresApproval(toolName: string) {
@@ -101,109 +94,24 @@ function requiresApproval(toolName: string) {
   return !["safe", "read"].includes(risk);
 }
 
-function toToolPart(call: ToolCall) {
-  let args: any = {};
-  try { args = JSON.parse(call.function.arguments || "{}"); } catch { /* shown as empty args */ }
-
+function toToolPart(call: ModelToolCall) {
   return {
     type: "tool-call" as const,
     toolCallId: call.id,
-    toolName: call.function.name,
-    args,
-    argsText: call.function.arguments || "{}",
+    toolName: call.name,
+    args: call.arguments as any,
+    argsText: JSON.stringify(call.arguments),
     approval: { id: call.id }
   };
 }
 
-async function* streamCompletion(
-  apiMessages: ApiMessage[],
-  signal: AbortSignal
-): AsyncGenerator<string, { text: string; toolCalls: ToolCall[] }, void> {
-  const config = await editorCommands.getConfig();
-  await refreshBridgeTools();
-  if (!config.apiKey) throw new Error("请在 AiAssistant.AgentDemo/config.json 中填写 DeepSeek ApiKey。");
-
-  const response = await fetch(
-    `${config.baseUrl.replace(/\/$/, "")}/chat/completions`,
-    {
-      method: "POST",
-      signal,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${config.apiKey}`
-      },
-      body: JSON.stringify({
-        model: config.model,
-        messages: apiMessages,
-        tools: toolRegistry.toModelTools(),
-        tool_choice: "auto",
-        stream: true
-      })
-    }
-  );
-
-  if (!response.ok || !response.body) {
-    throw new Error(`DeepSeek 请求失败 (${response.status})：${await response.text()}`);
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  const calls = new Map<number, ToolCall>();
-  let text = "";
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line.startsWith("data:")) continue;
-
-      const data = line.slice(5).trim();
-      if (!data || data === "[DONE]") continue;
-
-      const delta = JSON.parse(data).choices?.[0]?.delta;
-      if (!delta) continue;
-
-      if (delta.content) {
-        text += delta.content;
-        yield text;
-      }
-
-      for (const part of delta.tool_calls ?? []) {
-        const index = part.index ?? 0;
-        const current = calls.get(index) ?? {
-          id: "",
-          type: "function" as const,
-          function: { name: "", arguments: "" }
-        };
-
-        if (part.id) current.id = part.id;
-        if (part.function?.name) current.function.name += part.function.name;
-        if (part.function?.arguments)
-          current.function.arguments += part.function.arguments;
-
-        calls.set(index, current);
-      }
-    }
-  }
-
-  return {
-    text,
-    toolCalls: [...calls.values()]
-  };
-}
-
-export const deepSeekAdapter: ChatModelAdapter = {
+export const agentAdapter: ChatModelAdapter = {
   async *run({ messages, abortSignal, unstable_getMessage }) {
     await ensureConfiguredRemoteMcpServersLoaded();
     await ensureConfiguredLocalMcpServersLoaded();
     await refreshBridgeTools();
+    const config = await editorCommands.getConfig();
+    const provider = getModelProvider(config.provider);
 
     let latestUserIndex = -1;
     for (let index = messages.length - 1; index >= 0; index--) {
@@ -215,7 +123,7 @@ export const deepSeekAdapter: ChatModelAdapter = {
 
     const latestUserContent = latestUserIndex >= 0 ? contentOf(messages[latestUserIndex]) : "";
     const command = parseCommand(textOf(latestUserContent));
-    const apiMessages: ApiMessage[] = [
+    const modelMessages: ModelMessage[] = [
       {
         role: "system",
         content:
@@ -309,8 +217,8 @@ export const deepSeekAdapter: ChatModelAdapter = {
         return;
       }
 
-      apiMessages[latestUserIndex + 1].content = withCommandTask(latestUserContent, skillTask);
-      apiMessages.splice(1, 0, {
+      modelMessages[latestUserIndex + 1].content = withCommandTask(latestUserContent, skillTask);
+      modelMessages.splice(1, 0, {
         role: "system",
         content: t("skillSystemPrompt", {
           name: skill.name,
@@ -320,13 +228,13 @@ export const deepSeekAdapter: ChatModelAdapter = {
     }
 
     if (decidedCalls.length > 0) {
-      apiMessages.push({
+      modelMessages.push({
         role: "assistant",
         content: null,
-        tool_calls: decidedCalls.map((part: any) => ({
+        toolCalls: decidedCalls.map((part: any) => ({
           id: part.toolCallId,
-          type: "function" as const,
-          function: { name: part.toolName, arguments: part.argsText || JSON.stringify(part.args ?? {}) }
+          name: part.toolName,
+          arguments: part.args ?? JSON.parse(part.argsText || "{}")
         }))
       });
 
@@ -336,8 +244,8 @@ export const deepSeekAdapter: ChatModelAdapter = {
           try {
             result = await executeTool({
               id: part.toolCallId,
-              type: "function",
-              function: { name: part.toolName, arguments: part.argsText || JSON.stringify(part.args ?? {}) }
+              name: part.toolName,
+              arguments: part.args ?? JSON.parse(part.argsText || "{}")
             });
           } catch (error) {
             result = { error: error instanceof Error ? error.message : String(error) };
@@ -346,9 +254,9 @@ export const deepSeekAdapter: ChatModelAdapter = {
           result = { error: part.approval.reason || "用户拒绝执行工具" };
         }
 
-        apiMessages.push({
+        modelMessages.push({
           role: "tool",
-          tool_call_id: part.toolCallId,
+          toolCallId: part.toolCallId,
           content: JSON.stringify(result)
         });
       }
@@ -358,8 +266,13 @@ export const deepSeekAdapter: ChatModelAdapter = {
 
     try {
       for (let step = 0; step < 8; step++) {
-        const stream = streamCompletion(apiMessages, abortSignal);
-        let completion: { text: string; toolCalls: ToolCall[] };
+        const stream = provider.stream({
+          config,
+          messages: modelMessages,
+          tools: toolRegistry.toProviderTools(),
+          signal: abortSignal
+        });
+        let completion: ModelCompletion;
 
         while (true) {
           const chunk = await stream.next();
@@ -376,7 +289,7 @@ export const deepSeekAdapter: ChatModelAdapter = {
 
         if (completion.toolCalls.length === 0) return;
 
-        const approvalCalls = completion.toolCalls.filter((call) => requiresApproval(call.function.name));
+        const approvalCalls = completion.toolCalls.filter((call) => requiresApproval(call.name));
         if (approvalCalls.length > 0) {
           yield {
             content: [
@@ -388,14 +301,14 @@ export const deepSeekAdapter: ChatModelAdapter = {
           return;
         }
 
-        apiMessages.push({
+        modelMessages.push({
           role: "assistant",
           content: completion.text || null,
-          tool_calls: completion.toolCalls
+          toolCalls: completion.toolCalls
         });
 
         for (const call of completion.toolCalls) {
-          visibleText += `\n\n> 正在执行工具：\`${call.function.name}\`…`;
+          visibleText += `\n\n> 正在执行工具：\`${call.name}\`…`;
           yield { content: [{ type: "text", text: visibleText }] };
 
           let result: unknown;
@@ -405,9 +318,9 @@ export const deepSeekAdapter: ChatModelAdapter = {
             result = { error: error instanceof Error ? error.message : String(error) };
           }
 
-          apiMessages.push({
+          modelMessages.push({
             role: "tool",
-            tool_call_id: call.id,
+            toolCallId: call.id,
             content: JSON.stringify(result)
           });
         }

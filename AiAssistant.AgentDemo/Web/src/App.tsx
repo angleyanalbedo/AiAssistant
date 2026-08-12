@@ -31,6 +31,7 @@ import {
 } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
 import hljs from "highlight.js";
+import { SchematexDiagram } from "schematex/react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -101,12 +102,46 @@ function SyntaxHighlighter({ components: { Pre, Code }, language, code }: Syntax
   );
 }
 
+function normalizePlcDiagramDsl(language: string, code: string) {
+  const source = code.trim();
+  if (language.toLowerCase() === "fbd") {
+    const withHeader = /^fbd\b/i.test(source) ? source : `fbd\n${source}`;
+
+    // Schematex does not accept a direct signal assignment such as
+    // `Motor_Run = Out`; express the same connection through its MOVE block.
+    return withHeader.replace(
+      /^(\s*)([A-Za-z_]\w*)\s*=\s*(~?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*$/gm,
+      "$1$2 = MOVE($3)"
+    );
+  }
+
+  if (/^ladder\b/i.test(source)) return source;
+  if (/^ld\b/i.test(source)) return source.replace(/^ld\b/i, "ladder");
+  return `ladder\n${source}`;
+}
+
+function PlcDiagram({ language, code }: SyntaxHighlighterProps) {
+  const dsl = normalizePlcDiagramDsl(language, code);
+  const theme = document.documentElement.dataset.theme === "light" ? "default" : "dark";
+
+  return (
+    <div className="plc-diagram" role="img" aria-label={`${language.toUpperCase()} diagram`}>
+      <SchematexDiagram dsl={dsl} theme={theme} padding={20} />
+    </div>
+  );
+}
+
 function MarkdownText() {
   return (
     <MarkdownTextPrimitive
       smooth
       defer
       remarkPlugins={[remarkGfm]}
+      componentsByLanguage={{
+        ld: { SyntaxHighlighter: PlcDiagram },
+        ladder: { SyntaxHighlighter: PlcDiagram },
+        fbd: { SyntaxHighlighter: PlcDiagram }
+      }}
       components={{
         CodeHeader,
         SyntaxHighlighter,

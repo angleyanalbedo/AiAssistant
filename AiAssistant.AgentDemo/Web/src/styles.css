@@ -45,6 +45,7 @@ html[data-theme="light"] {
 
   .code-shell { border-color: #e4e4e7; background: #fafafa; }
   .code-toolbar { border-bottom-color: #e4e4e7; background: #f4f4f5; color: #71717a; }
+  .plc-diagram { background: #ffffff; }
   .message-content .hljs { color: #24292f; background: #fafafa; }
   .message-content .hljs-comment,
   .message-content .hljs-quote { color: #6e7781; }
@@ -384,6 +385,15 @@ button { color: inherit; }
 .code-toolbar > div { display: flex; flex-wrap: wrap; justify-content: flex-end; }
 .code-shell pre { overflow-x: auto; margin: 0; padding: 14px; }
 .code-shell code { font: 12px/1.6 "Cascadia Code", Consolas, monospace; }
+
+.plc-diagram {
+  width: 100%;
+  overflow: auto;
+  padding: 12px;
+  background: #18181b;
+}
+.plc-diagram > div { width: max-content; min-width: 100%; }
+.plc-diagram svg { display: block; max-width: none; height: auto; margin: 0 auto; }
 
 .composer-wrap {
   position: sticky;

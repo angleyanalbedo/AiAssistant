@@ -5,6 +5,7 @@ import { ensureConfiguredRemoteMcpServersLoaded } from "./remoteMcp";
 import { ensureConfiguredLocalMcpServersLoaded } from "./localMcp";
 import { t } from "./i18n";
 import { listSkills, loadSkill, type LoadedSkill } from "./skills";
+import { loadAgentSystemPrompt } from "./agentConfig";
 import {
   getModelProvider,
   type ModelCompletion,
@@ -112,6 +113,7 @@ export const agentAdapter: ChatModelAdapter = {
     await refreshBridgeTools();
     const config = await editorCommands.getConfig();
     const provider = getModelProvider(config.provider);
+    const systemPrompt = await loadAgentSystemPrompt();
 
     let latestUserIndex = -1;
     for (let index = messages.length - 1; index >= 0; index--) {
@@ -126,8 +128,7 @@ export const agentAdapter: ChatModelAdapter = {
     const modelMessages: ModelMessage[] = [
       {
         role: "system",
-        content:
-          "你是嵌入 WinForms 编辑器的编程 Agent。需要编辑器内容时必须调用工具，不要猜测。写操作前工具会请求用户确认。"
+        content: systemPrompt
       },
       ...messages.map((message: any) => ({
         role: message.role,

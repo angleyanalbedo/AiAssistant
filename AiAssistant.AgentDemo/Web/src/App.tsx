@@ -49,6 +49,7 @@ import {
   RefreshCw,
   ShieldCheck,
   ShieldOff,
+  Sparkles,
   Square,
   Sun,
   Trash2,
@@ -210,6 +211,7 @@ const ToolApprovalCard: ToolCallMessagePartComponent<Record<string, unknown>, un
 function AssistantMessage() {
   return (
     <MessagePrimitive.Root className="message assistant-message">
+      <div className="message-avatar" aria-hidden="true"><Sparkles /></div>
       <div className="message-column">
         <div className="message-content">
           <MessagePrimitive.Parts components={{
